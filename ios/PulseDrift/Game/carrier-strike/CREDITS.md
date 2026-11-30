@@ -21,3 +21,32 @@ All tower/pilot voice lines were produced by NovaForce Games for this game.
 
 ## Software
 Three.js (r160) — MIT License. © Three.js contributors. License text: vendor/three/LICENSE.
+
+---
+
+## SCREEN TEXT — final, ready to paste into the in-game credits screen
+
+```
+CARRIER STRIKE
+A NovaForce Games production
+
+REAL AIRCRAFT SOUNDS — DVIDS (Public Domain)
+F-35C catapult launch & deck engine — CPO Brett Cote, U.S. Navy (USS Nimitz)
+Arrested landing — PO1 Alfred Coffield, U.S. Navy (USS Nimitz)
+Afterburner takeoffs — SSgt Heidi Goodsell & SMSgt Michael Jackson, U.S. Air Force
+Flight-deck ambience — USS John C. Stennis
+Source: DVIDS — U.S. Department of Defense public-domain archive.
+The appearance of U.S. Department of Defense visual information
+does not imply or constitute DoW endorsement.
+
+RADIO VOICES
+Produced by NovaForce Games.
+
+AMBIENCE & MUSIC (CC0)
+War Ambience Loop — qubodup (Freesound), CC0
+Carrier Bridge Operations Ambience — qubodup (Freesound), CC0
+Epic Boss Battle — Juhani Junkala / SubspaceAudio (OpenGameArt), CC0
+
+SOFTWARE
+Three.js (r160) — MIT License, © Three.js contributors.
+```
