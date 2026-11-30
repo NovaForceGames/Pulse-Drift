@@ -2,6 +2,9 @@ name: Add Build 6 to internal TestFlight group
 
 on:
   workflow_dispatch:
+  push:
+    branches: [v1.1-offline-assets]
+    paths: ['.github/workflows/tf-add-build6.yml']
 
 jobs:
   add:
