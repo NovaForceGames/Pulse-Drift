@@ -35039,8 +35039,8 @@ var init_OutputPass = __esm({
         lastGrade = "";
         gearWarned = false;
         vrCalled = false;
-        throttle = 0;
-        thrFill.style.height = "0%";
+        if (restarting) throttle = 0;
+        thrFill.style.height = throttle * 100 + "%";
         flushRadio();
         finalPanel.dataset.done = "0";
         sortieAt = performance.now();
