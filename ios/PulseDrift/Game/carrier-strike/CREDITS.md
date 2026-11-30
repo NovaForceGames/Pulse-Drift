@@ -13,6 +13,9 @@ The appearance of U.S. Department of Defense (DoW) visual information does not i
 ## Voice radio
 All tower/pilot voice lines were produced by NovaForce Games for this game.
 
+## Sound effects (CC0)
+- Air raid siren — mrrap4food (Freesound 619049), CC0.
+
 ## Music (CC0)
 - Action music: "Epic Boss Battle [Seamlessly Looping]" by Juhani Junkala (SubspaceAudio, OpenGameArt), CC0.
 (CC0 requires no attribution; these credits are given voluntarily.)
@@ -39,6 +42,9 @@ does not imply or constitute DoW endorsement.
 
 RADIO VOICES
 Produced by NovaForce Games.
+
+SFX (CC0)
+Air raid siren — mrrap4food (Freesound 619049), CC0
 
 MUSIC (CC0)
 Epic Boss Battle — Juhani Junkala / SubspaceAudio (OpenGameArt), CC0
