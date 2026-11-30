@@ -1,0 +1,76 @@
+name: Add Build 6 to internal TestFlight group
+
+on:
+  workflow_dispatch:
+
+jobs:
+  add:
+    runs-on: ubuntu-latest
+    environment: ios-distribution
+    steps:
+      - name: Add build to internal beta group via ASC API
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          pip install --quiet pyjwt cryptography requests
+          python3 - << 'PY'
+          import os, time, sys
+          import jwt, requests
+
+          key_id = os.environ["ASC_KEY_ID"]
+          issuer = os.environ["ASC_ISSUER_ID"]
+          pkey = os.environ["ASC_PRIVATE_KEY"]
+          APP = "6838673515"
+
+          now = int(time.time())
+          token = jwt.encode(
+              {"iss": issuer, "iat": now, "exp": now + 900, "aud": "appstoreconnect-v1"},
+              pkey, algorithm="ES256", headers={"kid": key_id, "typ": "JWT"},
+          )
+          H = {"Authorization": f"Bearer {token}"}
+          BASE = "https://api.appstoreconnect.apple.com"
+
+          r = requests.get(f"{BASE}/v1/apps/{APP}/builds", headers=H,
+                           params={"sort": "-uploadedDate", "limit": 10})
+          r.raise_for_status()
+          builds = r.json()["data"]
+          target = None
+          for b in builds:
+              print("build:", b["attributes"].get("version"), b["attributes"].get("processingState"))
+              if b["attributes"].get("version") == "6":
+                  target = b
+          if not target:
+              print("ERROR: build 6 not found"); sys.exit(1)
+          bid = target["id"]
+          print("target build id:", bid)
+
+          r = requests.get(f"{BASE}/v1/apps/{APP}/betaGroups", headers=H)
+          r.raise_for_status()
+          groups = r.json()["data"]
+          internal = None
+          for g in groups:
+              a = g["attributes"]
+              print("group:", a.get("name"), "internal:", a.get("isInternalGroup"),
+                    "allBuilds:", a.get("hasAccessToAllBuilds"))
+              if a.get("isInternalGroup"):
+                  internal = g
+          if not internal:
+              print("ERROR: no internal group"); sys.exit(1)
+          gid = internal["id"]
+
+          r = requests.get(f"{BASE}/v1/betaGroups/{gid}/builds", headers=H)
+          r.raise_for_status()
+          have = [b["id"] for b in r.json()["data"]]
+          if bid in have:
+              print("RESULT: build 6 already in internal group")
+          else:
+              r = requests.post(f"{BASE}/v1/betaGroups/{gid}/relationships/builds",
+                                headers={**H, "Content-Type": "application/json"},
+                                json={"data": [{"type": "builds", "id": bid}]})
+              print("POST status:", r.status_code)
+              if r.status_code not in (200, 201, 204):
+                  print(r.text[:500]); sys.exit(1)
+              print("RESULT: build 6 added to internal group", internal["attributes"].get("name"))
+          PY
