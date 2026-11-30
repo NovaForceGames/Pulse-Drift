@@ -36,7 +36,7 @@ jobs:
           BASE = "https://api.appstoreconnect.apple.com"
 
           r = requests.get(f"{BASE}/v1/apps/{APP}/builds", headers=H,
-                           params={"sort": "-uploadedDate", "limit": 10})
+                           params={"limit": 20})
           r.raise_for_status()
           builds = r.json()["data"]
           target = None
