@@ -48,7 +48,10 @@ tasks.register('copyWebGame', Sync) {
     from(rootProject.file('../ios/PulseDrift/Game')) {
         exclude 'carrier-strike/audio-candidates/**'
         exclude 'carrier-strike/OFFLINE-ASSETS.md'
+        exclude 'privacy.html'
     }
+    // Android uses its own AdMob/UMP disclosure, not the iOS-only policy.
+    from(rootProject.file('../privacy.html'))
     into(file('src/main/assets'))
 }
 tasks.named('preBuild') { dependsOn(tasks.named('copyWebGame')) }
