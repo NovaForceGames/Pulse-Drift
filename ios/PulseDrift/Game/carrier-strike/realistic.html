@@ -32048,24 +32048,25 @@ var init_OutputPass = __esm({
       composer.setPixelRatio(v);
     }, surface = function(base2, variation) {
       const cv = document.createElement("canvas");
-      cv.width = cv.height = 256;
+      const size = textureSize(graphics.surface);
+      cv.width = cv.height = size;
       const ctx = cv.getContext("2d");
       ctx.fillStyle = base2;
-      ctx.fillRect(0, 0, 256, 256);
+      ctx.fillRect(0, 0, size, size);
       let seed2 = 21;
       function rand2() {
         seed2 = seed2 * 1664525 + 1013904223 >>> 0;
         return seed2 / 4294967296;
       }
-      for (let i = 0; i < 5e3; i++) {
+      for (let i = 0; i < Math.min(80000, 5000 * (size / 256) ** 2); i++) {
         let v = rand2();
         ctx.fillStyle = v > 0.5 ? "rgba(255,255,255," + variation * rand2() + ")" : "rgba(0,0,0," + variation * rand2() + ")";
-        ctx.fillRect(rand2() * 256, rand2() * 256, 1 + rand2() * 3, 1 + rand2() * 2);
+        ctx.fillRect(rand2() * size, rand2() * size, 1 + rand2() * 3, 1 + rand2() * 2);
       }
       const tex = new T.CanvasTexture(cv);
       tex.colorSpace = T.SRGBColorSpace;
       tex.wrapS = tex.wrapT = T.RepeatWrapping;
-      tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+      tex.anisotropy = Math.min(graphics.anisotropy, renderer.capabilities.getMaxAnisotropy());
       return tex;
     }, mesh = function(parent, geo, m, x, y, z) {
       let o = new T.Mesh(geo, m);
@@ -32914,6 +32915,7 @@ var init_OutputPass = __esm({
       cam.aspect = innerWidth / innerHeight;
       cam.updateProjectionMatrix();
       try {
+        prLevel = Math.min(prLevel, qualityLimit());
         renderer.setPixelRatio(prLevel);
         composer.setPixelRatio(prLevel);
       } catch (e) {
@@ -33871,16 +33873,24 @@ var init_OutputPass = __esm({
         fpsAcc = 0;
         fpsN = 0;
         fpsT = 0;
-        if (fpsShow < 40 && prLevel > 0.55) {
-          prLevel = Math.max(0.55, prLevel - 0.15);
+        const ceiling = qualityLimit(), floor = Math.min(0.55, ceiling);
+        if (fpsShow < 40 && prLevel > floor) {
+          prLevel = Math.max(floor, prLevel - 0.15);
           renderDpr(prLevel);
-        } else if (fpsShow > 56 && prLevel < maxDpr) {
-          prLevel = Math.min(maxDpr, prLevel + 0.1);
+        } else if (fpsShow > 56 && prLevel < ceiling) {
+          prLevel = Math.min(ceiling, prLevel + 0.1);
           renderDpr(prLevel);
         }
         if (fpsShow < 30) {
           if (++lowBloomSamples >= 3) bloom.enabled = false;
         } else lowBloomSamples = 0;
+        if (advancedGraphics && bloomAllowed && !bloom.enabled && fpsShow > 56 && prLevel >= ceiling - 0.11) {
+          if (++highBloomSamples >= 5) {
+            bloom.enabled = true;
+            highBloomSamples = 0;
+          }
+        } else highBloomSamples = 0;
+        updateGraphicsInfo();
       }
       if (phase === "crashed") {
         let jx2 = jet.position.x, jz = jet.position.z;
@@ -34246,7 +34256,7 @@ var init_OutputPass = __esm({
       if (AM && AM._v !== view) AM.setView(view);
       if (AM && audio) AM.weapon.gain.setTargetAtTime(recoveryAudio() ? 0 : phase === "crashed" ? 1 : view === 1 ? 0.85 : 1, audio.currentTime, 0.035);
       alignBeam.visible = phase === "return" || phase === "approach";
-      wDiv = sector === 4 ? 6 : 3;
+      wDiv = sector === 4 ? 6 : advancedGraphics && fpsShow >= 45 ? 2 : fpsShow > 0 && fpsShow < 30 ? 6 : 3;
       if (audio && engRecGain) {
         let tg = soundOn ? 0.04 + throttle * 0.3 + Math.min(speed, 120) / 120 * 0.12 : 0;
         if (sector === 4 && !recoveryAudio()) tg *= 1.35;
@@ -34374,7 +34384,7 @@ var init_OutputPass = __esm({
       sun.position.set(jet.position.x - 165, jet.position.y + 116, jet.position.z + 88);
       sun.target.position.copy(jet.position);
       sun.target.updateMatrixWorld();
-      if (sector >= 3) {
+      if (qualityName === "low" || sector >= 3) {
         if (sun.castShadow) sun.castShadow = false;
       } else if (fpsShow >= 36 && !sun.castShadow) sun.castShadow = true;
       else if (fpsShow > 0 && fpsShow < 27 && sun.castShadow) sun.castShadow = false;
@@ -34387,6 +34397,10 @@ var init_OutputPass = __esm({
       sky.position.copy(cam.position);
       if (bloom.enabled) composer.render(dt);
       else renderer.render(scene, cam);
+      if (graphicsBootPending && !renderer.getContext().isContextLost()) {
+        graphicsBootPending = false;
+        try { localStorage.removeItem("cs-graphics-pending"); } catch (_) {}
+      }
       requestAnimationFrame(frame);
     };
     const [T, { Sky: Sky2 }, { Water: Water2 }, { EffectComposer: EffectComposer2 }, { RenderPass: RenderPass2 }, { UnrealBloomPass: UnrealBloomPass2 }, { OutputPass: OutputPass2 }] = await Promise.all([Promise.resolve().then(() => (init_three_module(), three_module_exports)), Promise.resolve().then(() => (init_Sky(), Sky_exports)), Promise.resolve().then(() => (init_Water(), Water_exports)), Promise.resolve().then(() => (init_EffectComposer(), EffectComposer_exports)), Promise.resolve().then(() => (init_RenderPass(), RenderPass_exports)), Promise.resolve().then(() => (init_UnrealBloomPass(), UnrealBloomPass_exports)), Promise.resolve().then(() => (init_OutputPass(), OutputPass_exports))]);
@@ -34405,6 +34419,62 @@ var init_OutputPass = __esm({
     } catch (e) {
     }
     const LANG = (new URLSearchParams(location.search).get("lang") || navigator.language || "en").toLowerCase().startsWith("tr") ? "tr" : "en";
+    const graphicsProfiles = {
+      low: { dpr: 0.8, pixels: 1000000, surface: 128, shadow: 512, water: 128, normal: 128, cube: 128, anisotropy: 2 },
+      medium: { dpr: matchMedia("(pointer:coarse)").matches ? 1 : 1.5, pixels: 2500000, surface: 256, shadow: 1024, water: 128, normal: 128, cube: 128, anisotropy: 4 },
+      high: { dpr: 2, pixels: 2500000, surface: 1024, shadow: 2048, water: 256, normal: 256, cube: 256, anisotropy: 8 },
+      ultra: { dpr: Infinity, pixels: 4000000, surface: 2048, shadow: 4096, water: 512, normal: 512, cube: 256, anisotropy: 16 }
+    };
+    let qualityName = "medium", graphicsRecovered = false;
+    try {
+      const saved = localStorage.getItem("cs-graphics-quality");
+      if (Object.prototype.hasOwnProperty.call(graphicsProfiles, saved)) qualityName = saved;
+      if (localStorage.getItem("cs-graphics-pending")) {
+        qualityName = "medium";
+        graphicsRecovered = true;
+        localStorage.setItem("cs-graphics-quality", qualityName);
+        localStorage.removeItem("cs-graphics-pending");
+      }
+    } catch (_) {}
+    const graphics = graphicsProfiles[qualityName], advancedGraphics = qualityName === "high" || qualityName === "ultra";
+    let graphicsBootPending = advancedGraphics;
+    if (graphicsBootPending) {
+      try { localStorage.setItem("cs-graphics-pending", qualityName); } catch (_) {}
+    }
+    const qualityLabel = document.createElement("label");
+    qualityLabel.textContent = LANG === "tr" ? "GRAFİK KALİTESİ" : "GRAPHICS QUALITY";
+    qualityLabel.htmlFor = "csGraphicsQuality";
+    const qualitySelect = document.createElement("select");
+    qualitySelect.id = "csGraphicsQuality";
+    qualitySelect.style.cssText = "background:#173d50;color:white;border:1px solid #a7d8e7;padding:8px;border-radius:8px;font:bold 13px system-ui;touch-action:manipulation";
+    const qualityNames = LANG === "tr" ? ["DÜŞÜK", "ORTA", "YÜKSEK", "ULTRA"] : ["LOW", "MEDIUM", "HIGH", "ULTRA"];
+    Object.keys(graphicsProfiles).forEach((name, i) => {
+      const opt = document.createElement("option");
+      opt.value = name;
+      opt.textContent = qualityNames[i];
+      qualitySelect.appendChild(opt);
+    });
+    qualitySelect.value = qualityName;
+    const qualityApply = document.createElement("button"), qualityInfo = document.createElement("p"), qualityNotice = document.createElement("p");
+    qualityApply.textContent = LANG === "tr" ? "UYGULA / YENİDEN BAŞLAT" : "APPLY / RESTART";
+    qualityInfo.style.cssText = qualityNotice.style.cssText = "font:11px system-ui;margin:2px 0;max-width:210px";
+    qualityNotice.setAttribute("role", "status");
+    if (graphicsRecovered) qualityNotice.textContent = LANG === "tr" ? "Önceki açılış tamamlanamadı; Orta kaliteye dönüldü." : "Previous startup did not finish; Medium restored.";
+    qualityApply.onclick = () => {
+      if (qualitySelect.value === qualityName) return;
+      if (phase !== "deck" && phase !== "landed" && phase !== "crashed") {
+        qualityNotice.textContent = LANG === "tr" ? "Kaliteyi görev sonunda değiştir." : "Change quality after the sortie.";
+        return;
+      }
+      try {
+        localStorage.setItem("cs-graphics-quality", qualitySelect.value);
+        localStorage.removeItem("cs-graphics-pending");
+        location.reload();
+      } catch (_) {
+        qualityNotice.textContent = LANG === "tr" ? "Grafik tercihi kaydedilemedi." : "Graphics preference could not be saved.";
+      }
+    };
+    document.querySelector("#setPanel").append(qualityLabel, qualitySelect, qualityApply, qualityInfo, qualityNotice);
     const subBtn = document.createElement("button");
     let subtitles = true;
     try {
@@ -34461,8 +34531,27 @@ var init_OutputPass = __esm({
     const scene = new T.Scene();
     scene.background = new T.Color(4024972);
     scene.fog = new T.FogExp2(8297650, 3e-4);
-    const renderer = new T.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1));
+    const renderer = new T.WebGLRenderer({ antialias: advancedGraphics, powerPreference: "high-performance" });
+    const gl = renderer.getContext();
+    const viewportLimit = gl.getParameter(gl.MAX_VIEWPORT_DIMS);
+    const bufferLimit = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);
+    const textureSize = (requested) => Math.min(requested, renderer.capabilities.maxTextureSize);
+    const qualityLimit = () => {
+      const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
+      return Math.min(devicePixelRatio || 1, graphics.dpr, Math.sqrt(graphics.pixels / (w * h)),
+        bufferLimit / w, bufferLimit / h, viewportLimit[0] / w, viewportLimit[1] / h,
+        renderer.capabilities.maxTextureSize / w, renderer.capabilities.maxTextureSize / h);
+    };
+    const updateGraphicsInfo = () => {
+      qualityInfo.textContent = qualityNames[Object.keys(graphicsProfiles).indexOf(qualityName)] + " · " +
+        renderer.domElement.width + "×" + renderer.domElement.height + " · " + renderer.getPixelRatio().toFixed(2) + "x · " + fpsShow + " FPS";
+    };
+    renderer.domElement.addEventListener("webglcontextlost", () => {
+      if (advancedGraphics) {
+        try { localStorage.setItem("cs-graphics-pending", qualityName); } catch (_) {}
+      }
+    });
+    renderer.setPixelRatio(Math.min(1, qualityLimit()));
     renderer.setSize(innerWidth, innerHeight);
     renderer.shadowMap.enabled = false;
     renderer.shadowMap.type = T.PCFSoftShadowMap;
@@ -34503,23 +34592,32 @@ var init_OutputPass = __esm({
     scene.add(new T.HemisphereLight(13165823, 5399370, 1.08));
     const sun = new T.DirectionalLight(16768944, 2.25);
     sun.position.set(-120, 180, 70);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
+    sun.castShadow = qualityName !== "low";
+    sun.shadow.mapSize.set(textureSize(graphics.shadow), textureSize(graphics.shadow));
     Object.assign(sun.shadow.camera, { left: -120, right: 120, top: 120, bottom: -120, near: 10, far: 460 });
     sun.shadow.camera.updateProjectionMatrix();
     sun.shadow.bias = -4e-4;
-    sun.shadow.mapSize.set(1024, 1024);
     scene.add(sun.target);
     scene.add(sun);
     sun.position.copy(sunDirection).multiplyScalar(220);
     const composer = new EffectComposer2(renderer);
+    if (advancedGraphics && renderer.capabilities.isWebGL2) {
+      try {
+        const supportedSamples = Array.from(gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES) || []);
+        if (renderer.capabilities.maxSamples >= 2 && supportedSamples.includes(2)) {
+          composer.renderTarget1.samples = 2;
+          composer.renderTarget2.samples = 2;
+        }
+      } catch (_) {}
+    }
     composer.addPass(new RenderPass2(scene, cam));
     const bloom = new UnrealBloomPass2(new T.Vector2(innerWidth, innerHeight), 0.16, 0.35, 1.15);
     composer.addPass(bloom);
     composer.addPass(new OutputPass2());
-    let lowBloomSamples = 0;
-    if (matchMedia("(pointer:coarse)").matches) bloom.enabled = false;
-    const maxDpr = Math.min(devicePixelRatio || 1, matchMedia("(pointer:coarse)").matches ? 1 : 1.5);
+    let lowBloomSamples = 0, highBloomSamples = 0;
+    const bloomAllowed = renderer.capabilities.isWebGL2 && renderer.extensions.has("EXT_color_buffer_float") &&
+      (advancedGraphics || (qualityName === "medium" && !matchMedia("(pointer:coarse)").matches));
+    bloom.enabled = bloomAllowed;
     const mat = (color, metalness = 0.1, roughness = 0.7) => new T.MeshStandardMaterial({ color, metalness, roughness });
     const steel = mat(8885920, 0.65, 0.35), dark = mat(3161413, 0.4), deck = mat(5594723), white = mat(14080206), glass = mat(2444389, 0.7, 0.16);
     deck.map = surface("#777b7c", 0.24);
@@ -34527,7 +34625,7 @@ var init_OutputPass = __esm({
     deck.color.set(16777215);
     steel.map = surface("#b0b9be", 0.1);
     steel.color.set(16777215);
-    const normalSize = 128, normalBytes = new Uint8Array(normalSize * normalSize * 4);
+    const normalSize = textureSize(graphics.normal), normalBytes = new Uint8Array(normalSize * normalSize * 4);
     for (let y = 0; y < normalSize; y++) for (let x = 0; x < normalSize; x++) {
       let u = x / normalSize * Math.PI * 2, v = y / normalSize * Math.PI * 2, n = new T.Vector3(0.18 * Math.cos(3 * u + 2 * v) + 0.12 * Math.sin(7 * u - 4 * v), 0.18 * Math.sin(2 * u - 3 * v) + 0.1 * Math.cos(5 * u + 6 * v), 1).normalize(), i = (y * normalSize + x) * 4;
       normalBytes[i] = Math.round((n.x * 0.5 + 0.5) * 255);
@@ -34540,7 +34638,7 @@ var init_OutputPass = __esm({
     waterNormals.minFilter = T.LinearFilter;
     waterNormals.magFilter = T.LinearFilter;
     waterNormals.needsUpdate = true;
-    const sea = new Water2(new T.PlaneGeometry(12e3, 12e3), { textureWidth: 128, textureHeight: 128, waterNormals, sunDirection: sunDirection.clone(), sunColor: 16768944, waterColor: 1002898, distortionScale: 2.2, fog: true });
+    const sea = new Water2(new T.PlaneGeometry(12e3, 12e3), { textureWidth: textureSize(graphics.water), textureHeight: textureSize(graphics.water), waterNormals, sunDirection: sunDirection.clone(), sunColor: 16768944, waterColor: 1002898, distortionScale: 2.2, fog: true });
     sea.rotation.x = -Math.PI / 2;
     sea.position.y = -2;
     sea.castShadow = false;
@@ -34981,7 +35079,7 @@ var init_OutputPass = __esm({
       }
     });
     let returnLeg = "outbound", returnBank = 0;
-    let id = null, jx = 0, jy = 0, launched = false, speed = 0, view = 0, phase = "deck", heading = 1, headingA = 0, bankA = 0, pitchA = 0, throttle = 0, fmode = "MANUEL", vy = 0, prevY = 10, turnSettle = 0, brakeHeld = false, missionType = "VURUS", missionTime = 0, ringIdx = 0, warnAt = 0, fpsShow = 0, fpsAcc = 0, fpsN = 0, fpsT = 0, prLevel = 1;
+    let id = null, jx = 0, jy = 0, launched = false, speed = 0, view = 0, phase = "deck", heading = 1, headingA = 0, bankA = 0, pitchA = 0, throttle = 0, fmode = "MANUEL", vy = 0, prevY = 10, turnSettle = 0, brakeHeld = false, missionType = "VURUS", missionTime = 0, ringIdx = 0, warnAt = 0, fpsShow = 0, fpsAcc = 0, fpsN = 0, fpsT = 0, prLevel = renderer.getPixelRatio();
     const stick = document.querySelector("#stick"), knob = document.querySelector("#knob");
     stick.onpointerdown = (e) => {
       if (id !== null) return;
@@ -35526,7 +35624,7 @@ var init_OutputPass = __esm({
     } catch (e) {
     }
     try {
-      let cubeRT = new T.WebGLCubeRenderTarget(128, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter });
+      let cubeRT = new T.WebGLCubeRenderTarget(Math.min(graphics.cube, renderer.capabilities.maxCubemapSize), { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter });
       let cubeCam = new T.CubeCamera(1, 9e3, cubeRT);
       cubeCam.position.set(0, 30, 0);
       sea.visible = false;
@@ -35549,6 +35647,7 @@ var init_OutputPass = __esm({
     }
     cam.position.set(0, 17, 20);
     clearTimeout(renderBootTimer);
+    updateGraphicsInfo();
     requestAnimationFrame(frame);
     setTimeout(() => {
       try {
