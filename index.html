@@ -134,7 +134,11 @@
   <section id="pause-screen" class="overlay hidden" aria-label="Pause screen"><div class="panel"><div class="kicker">STAY IN CONTROL</div><h2>PAUSED</h2><p class="lead">Your run is safe. Continue whenever you are ready.</p><div class="buttons"><button id="resume" class="primary">RESUME RUN ↗</button><button id="quit" class="secondary">BACK TO MENU</button></div></div></section>
   <section id="end-screen" class="overlay hidden" aria-label="Game over screen"><div class="panel"><div class="end-studio">✦ <strong>N</strong>ova<strong>F</strong>orce <strong>G</strong>ames</div><div class="kicker" id="end-kicker">SIGNAL LOST</div><h2>RUN COMPLETE</h2><p class="lead" id="end-message">Every run makes you faster. Go for a new best!</p><div class="result"><div class="cell"><small>YOUR SCORE</small><strong id="final-score">0</strong></div><div class="cell"><small>PERSONAL BEST</small><strong id="final-best">0</strong></div></div><div class="buttons"><button id="continue" class="continue-button" hidden>CONTINUE · +1 LIFE</button><div id="continue-note" class="continue-note" hidden>Web test: free continue, no advert shown.</div><button id="level2" class="primary" hidden style="background:#8a4d12;border-color:#ffb35c;color:#ffe2b8">🚀 LEVEL 2 · CARRIER STRIKE ↗</button><div id="level2-note" class="continue-note" hidden></div><button id="restart" class="primary">TRY AGAIN ↗</button><button id="share" class="secondary">SHARE THE GAME ↗</button></div></div></section>
 </main>
-<script>
+<script>  const menuTR=(new URLSearchParams(location.search).get('lang')==='tr'||(new URLSearchParams(location.search).get('lang')!=='en'&&/^tr/i.test(navigator.language||'')));
+const menuText=(en,tr)=>menuTR?tr:en;
+const menuDictionary={"SCORE":"SKOR","BEST":"REKOR","5 LIVES":"5 CAN","⚠ DANGER":"⚠ TEHLİKE","AUTO FIRE ON · SWIPE TO AIM · PHASE TO SURVIVE":"OTOMATİK ATEŞ · NİŞAN İÇİN KAYDIR · FAZ İLE KORUN","PHASE":"FAZ","0% CHARGE":"%0 ENERJİ","PRESENTS · WARZONE V12":"SUNAR · WARZONE V12","AUTO FIRE won't stop shielded drones or mines! Survive dense missile waves, dodge armored bombs that take 8–9 hits, and earn bonus lives.":"Otomatik ateş kalkanlı dronları veya mayınları durduramaz! Füze dalgalarından ve 8–9 isabet gerektiren zırhlı bombalardan kaç, bonus can kazan.","♥ 5 LIVES":"♥ 5 CAN","🔫 AUTO FIRE":"🔫 OTOMATİK ATEŞ","🛡 DODGE DRONES & MINES":"🛡 DRON VE MAYINLARDAN KAÇ","↔ SWIPE TO AIM":"↔ NİŞAN İÇİN KAYDIR","✦ GRAB ENERGY":"✦ ENERJİ TOPLA","⚡ PHASE TO SURVIVE":"⚡ FAZ İLE KORUN","🚀 LEVEL 2 · CARRIER STRIKE ↗":"🚀 SEVİYE 2 · CARRIER STRIKE ↗","Privacy choices":"Gizlilik seçenekleri","STAY IN CONTROL":"KONTROL SENDE","PAUSED":"DURAKLATILDI","Your run is safe. Continue whenever you are ready.":"Oyunun duraklatıldı. Hazır olduğunda devam et.","RESUME RUN ↗":"DEVAM ET ↗","BACK TO MENU":"ANA MENÜ","SIGNAL LOST":"SİNYAL KAYBOLDU","RUN COMPLETE":"GÖREV TAMAMLANDI","Every run makes you faster. Go for a new best!":"Her oyun seni hızlandırır. Yeni bir rekor kır!","YOUR SCORE":"SKORUN","PERSONAL BEST":"EN YÜKSEK SKOR","CONTINUE · +1 LIFE":"DEVAM ET · +1 CAN","Web test: free continue, no advert shown.":"Web testi: ücretsiz devam, reklam gösterilmez.","TRY AGAIN ↗":"TEKRAR DENE ↗","SHARE THE GAME ↗":"OYUNU PAYLAŞ ↗","PHASE ACTIVE":"FAZ ETKİN","READY · TAP":"HAZIR · DOKUN","Level 2 unlocked — the carrier awaits, pilot.":"Seviye 2 açıldı — uçak gemisi seni bekliyor, pilot.","✦ NEW PERSONAL BEST":"✦ YENİ REKOR","Incredible run. You set a new personal best!":"Harika uçuş. Yeni bir rekor kırdın!","Every run makes you sharper. One more try?":"Her uçuşta gelişiyorsun. Bir kez daha?","🏆 LEVEL 2 UNLOCKED! You reached 15,000 — Carrier Strike awaits.":"🏆 SEVİYE 2 AÇILDI! 15.000 puana ulaştın — Carrier Strike seni bekliyor.","WATCH REWARDED AD · +1 LIFE":"ÖDÜLLÜ REKLAM İZLE · +1 CAN","FREE TEST CONTINUE · +1 LIFE":"ÜCRETSİZ TEST DEVAMI · +1 CAN","Reward only after completing an ad. Uses Google test ads during development.":"Ödül reklam tamamlanınca verilir. Geliştirmede Google test reklamları kullanılır.","Web test only: no advert is shown or revenue earned.":"Yalnız web testi: reklam gösterilmez, gelir elde edilmez.","RETRY REWARDED AD · +1 LIFE":"ÖDÜLLÜ REKLAMI TEKRAR DENE · +1 CAN","No test ad available. You can still restart for free.":"Test reklamı mevcut değil. Ücretsiz yeniden başlayabilirsin.","LOADING REWARDED AD…":"ÖDÜLLÜ REKLAM YÜKLENİYOR…","+1 BONUS LIFE ♥":"+1 BONUS CAN ♥","+1 LIFE · SECOND CHANCE":"+1 CAN · İKİNCİ ŞANS","PHASE ENGAGED":"FAZ ETKİN","HEAVY BOMB +300":"AĞIR BOMBA +300","DIRECT HIT! +100":"TAM İSABET! +100","PHASE READY!":"FAZ HAZIR!","SOUND ON":"SES AÇIK","SOUND OFF":"SES KAPALI","LINK COPIED ✓":"BAĞLANTI KOPYALANDI ✓","SHARE AFTER PUBLISHING":"YAYINDAN SONRA PAYLAŞ","Mute sound":"Sesi kapat","Unmute sound":"Sesi aç","Toggle sound":"Sesi aç/kapat","Pause game":"Oyunu duraklat","Pause":"Duraklat","Move left":"Sola git","Move right":"Sağa git","Game controls":"Oyun kontrolleri","Start screen":"Başlangıç ekranı","Pause screen":"Duraklatma ekranı","Game over screen":"Oyun sonu ekranı","Activate phase when charge is full":"Enerji dolduğunda fazı etkinleştir","Stealth jet dodging enemy missiles over a battlefield":"Savaş alanında düşman füzelerinden kaçan jet","Can you beat my score in NovaForce Games: PULSE DRIFT? ⚡":"NovaForce Games: PULSE DRIFT skorumu geçebilir misin? ⚡"};
+document.documentElement.lang=menuTR?'tr':'en';if(menuTR){const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let node;while(node=walker.nextNode()){if(node.parentElement.closest('script,style'))continue;const t=node.nodeValue.trim();if(Object.prototype.hasOwnProperty.call(menuDictionary,t))node.nodeValue=node.nodeValue.replace(t,menuDictionary[t]);}for(const el of document.querySelectorAll('[aria-label],[title]'))for(const attr of ['aria-label','title']){const t=el.getAttribute(attr);if(Object.prototype.hasOwnProperty.call(menuDictionary,t))el.setAttribute(attr,menuDictionary[t]);}}
+
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
@@ -289,7 +293,7 @@
   }
   function haptic(ms=13){if(navigator.vibrate)try{navigator.vibrate(ms)}catch{}}
   function toast(msg,color='#5dfcf1'){const el=$('toast');el.textContent=msg;el.style.color=color;el.classList.add('show');state.toastTime=.95}
-  function updateHud(){healthEl.textContent='♥ '.repeat(state.lives).trim()+'  ·  '+state.lives+' LIVES';scoreEl.textContent=String(Math.floor(state.score)).padStart(5,'0');bestEl.textContent=String(Math.floor(state.best)).padStart(5,'0');const charge=Math.floor(state.charge);phaseBtn.style.setProperty('--meter',charge+'%');phaseBtn.style.setProperty('--charge',charge/100);phaseBtn.classList.toggle('ready',charge>=100 && state.phaseTime<=0);phaseLabel.textContent=state.phaseTime>0?'PHASE ACTIVE':charge>=100?'READY · TAP':charge+'% CHARGE'}
+  function updateHud(){healthEl.textContent='♥ '.repeat(state.lives).trim()+'  ·  '+state.lives+menuText(" LIVES"," CAN");scoreEl.textContent=String(Math.floor(state.score)).padStart(5,'0');bestEl.textContent=String(Math.floor(state.best)).padStart(5,'0');const charge=Math.floor(state.charge);phaseBtn.style.setProperty('--meter',charge+'%');phaseBtn.style.setProperty('--charge',charge/100);phaseBtn.classList.toggle('ready',charge>=100 && state.phaseTime<=0);phaseLabel.textContent=state.phaseTime>0?menuText("PHASE ACTIVE","FAZ ETKİN"):charge>=100?menuText("READY · TAP","HAZIR · DOKUN"):charge+menuText("% CHARGE","% ENERJİ")}
   function reset(){state.runId++;state.continuesUsed=0;state.rewardPending=false;state.score=0;state.elapsed=0;state.lives=5;state.hitShield=0;state.nextLifeScore=5000;state.lane=1;state.playerX=laneX(1,playerY());state.charge=0;state.phaseTime=0;state.combo=0;state.spawnTime=.85;state.specialTimer=5.5;state.waveIndex=0;state.alertTime=0;$('incoming').classList.remove('active');state.fireTimer=.08;state.shots=[];state.blastRings=[];state.destroyedRockets=0;state.muzzleFlash=0;state.warningCooldown=0;state.battleSoundTimer=1.25;state.obstacles=[];state.particles=[];state.rumble=0;state.flash=0;state.toastTime=0;$('toast').classList.remove('show');updateHud()}
   function loseLife(){
     if(state.mode!=='playing'||state.hitShield>0||state.phaseTime>0)return;
@@ -303,7 +307,7 @@
     burst(state.playerX,playerY(),'#ff5886',21,150);
     updateHud();
     if(state.lives===0){end();return;}
-    toast('-1 LIFE · '+state.lives+' LEFT','#ffabc5');
+    toast(menuText("-1 LIFE · ","-1 CAN · ")+state.lives+menuText(" LEFT"," KALDI"),'#ffabc5');
   }
   function awardBonusLives(){
     if(state.mode!=='playing')return;
@@ -312,7 +316,7 @@
       if(state.lives<state.maxLives){
         state.lives++;
         audioTone(550,.19,'sine',.044,920);
-        toast('+1 BONUS LIFE ♥','#a0ffdd');
+        toast(menuText("+1 BONUS LIFE ♥","+1 BONUS CAN ♥"),'#a0ffdd');
         burst(state.playerX,playerY(),'#88ffdb',18,110);
       }
     }
@@ -320,31 +324,31 @@
   function start(){reset();audioReady();setMode('playing');audioTone(205,.4,'sawtooth',.065,640);setTimeout(()=>{if(state.mode==='playing')audioTone(850,.19,'sine',.045,1100)},135)}
   function l2Unlocked(){return safeRead(STORAGE_L2,'0')==='1'||state.best>=L2_THRESHOLD}
 function goLevel2(){location.href=L2_URL+'?from=pulsedrift&score='+Math.floor(state.best)}
-function refreshL2(){const u=l2Unlocked();const b=$('level2');if(b)b.hidden=!u;const m=$('level2-menu');if(m)m.hidden=!u;const n=$('level2-note');if(n){n.hidden=!u;if(u)n.textContent='Level 2 unlocked — the carrier awaits, pilot.'}}
-function end(){if(state.mode!=='playing')return;state.rumble=.5;state.flash=.6;burst(state.playerX,playerY(),'#f05dff',36,260);soundExplosion(1.0);haptic([40,35,80]);const score=Math.floor(state.score);let isBest=score>state.best;if(isBest){state.best=score;safeWrite(STORAGE_BEST,state.best)}$('final-score').textContent=fmt(score);$('final-best').textContent=fmt(state.best);$('end-kicker').textContent=isBest?'✦ NEW PERSONAL BEST':'SIGNAL LOST';$('end-message').textContent=isBest?'Incredible run. You set a new personal best!':'Every run makes you sharper. One more try?';if(score>=L2_THRESHOLD){safeWrite(STORAGE_L2,'1');$('end-message').textContent='🏆 LEVEL 2 UNLOCKED! You reached 15,000 — Carrier Strike awaits.'}refreshL2();updateHud();setMode('over');$('continue').hidden=state.continuesUsed>0;$('continue-note').hidden=state.continuesUsed>0;$('continue').disabled=false;$('continue').textContent=window.NovaForceAndroidAds?'WATCH REWARDED AD · +1 LIFE':'FREE TEST CONTINUE · +1 LIFE';$('continue-note').textContent=window.NovaForceAndroidAds?'Reward only after completing an ad. Uses Google test ads during development.':'Web test only: no advert is shown or revenue earned.'}
+function refreshL2(){const u=l2Unlocked();const b=$('level2');if(b)b.hidden=!u;const m=$('level2-menu');if(m)m.hidden=!u;const n=$('level2-note');if(n){n.hidden=!u;if(u)n.textContent=menuText("Level 2 unlocked — the carrier awaits, pilot.","Seviye 2 açıldı — uçak gemisi seni bekliyor, pilot.")}}
+function end(){if(state.mode!=='playing')return;state.rumble=.5;state.flash=.6;burst(state.playerX,playerY(),'#f05dff',36,260);soundExplosion(1.0);haptic([40,35,80]);const score=Math.floor(state.score);let isBest=score>state.best;if(isBest){state.best=score;safeWrite(STORAGE_BEST,state.best)}$('final-score').textContent=fmt(score);$('final-best').textContent=fmt(state.best);$('end-kicker').textContent=isBest?menuText("✦ NEW PERSONAL BEST","✦ YENİ REKOR"):menuText("SIGNAL LOST","SİNYAL KAYBOLDU");$('end-message').textContent=isBest?menuText("Incredible run. You set a new personal best!","Harika uçuş. Yeni bir rekor kırdın!"):menuText("Every run makes you sharper. One more try?","Her uçuşta gelişiyorsun. Bir kez daha?");if(score>=L2_THRESHOLD){safeWrite(STORAGE_L2,'1');$('end-message').textContent=menuText("🏆 LEVEL 2 UNLOCKED! You reached 15,000 — Carrier Strike awaits.","🏆 SEVİYE 2 AÇILDI! 15.000 puana ulaştın — Carrier Strike seni bekliyor.")}refreshL2();updateHud();setMode('over');$('continue').hidden=state.continuesUsed>0;$('continue-note').hidden=state.continuesUsed>0;$('continue').disabled=false;$('continue').textContent=window.NovaForceAndroidAds?menuText("WATCH REWARDED AD · +1 LIFE","ÖDÜLLÜ REKLAM İZLE · +1 CAN"):menuText("FREE TEST CONTINUE · +1 LIFE","ÜCRETSİZ TEST DEVAMI · +1 CAN");$('continue-note').textContent=window.NovaForceAndroidAds?menuText("Reward only after completing an ad. Uses Google test ads during development.","Ödül reklam tamamlanınca verilir. Geliştirmede Google test reklamları kullanılır."):menuText("Web test only: no advert is shown or revenue earned.","Yalnız web testi: reklam gösterilmez, gelir elde edilmez.")}
   function applyRewardedContinue(){
     if(state.mode!=='over'||state.continuesUsed!==0||!state.rewardPending)return;
     state.rewardPending=false;state.continuesUsed=1;state.lives=1;state.hitShield=3;state.obstacles=[];state.shots=[];state.flash=.05;state.phaseTime=0;state.spawnTime=1.1;
-    updateHud();setMode('playing');toast('+1 LIFE · SECOND CHANCE','#9fffe4');
+    updateHud();setMode('playing');toast(menuText("+1 LIFE · SECOND CHANCE","+1 CAN · İKİNCİ ŞANS"),'#9fffe4');
   }
   // The Android bridge calls onReward ONLY after Google confirms a reward.
   // Browsers intentionally use a clearly labelled free gameplay test.
   window.NovaForceGame={
     onReward:()=>applyRewardedContinue(),
-    onAdUnavailable:()=>{state.rewardPending=false;if(state.mode==='over'){$('continue').disabled=false;$('continue').textContent='RETRY REWARDED AD · +1 LIFE';$('continue-note').textContent='No test ad available. You can still restart for free.';}}
+    onAdUnavailable:()=>{state.rewardPending=false;if(state.mode==='over'){$('continue').disabled=false;$('continue').textContent=menuText("RETRY REWARDED AD · +1 LIFE","ÖDÜLLÜ REKLAMI TEKRAR DENE · +1 CAN");$('continue-note').textContent=menuText("No test ad available. You can still restart for free.","Test reklamı mevcut değil. Ücretsiz yeniden başlayabilirsin.");}}
   };
   function requestContinue(){
     if(state.mode!=='over'||state.continuesUsed!==0||state.rewardPending)return;
     state.rewardPending=true;
     if(window.NovaForceAndroidAds&&typeof window.NovaForceAndroidAds.showRewardedAd==='function'){
-      $('continue').disabled=true;$('continue').textContent='LOADING REWARDED AD…';
+      $('continue').disabled=true;$('continue').textContent=menuText("LOADING REWARDED AD…","ÖDÜLLÜ REKLAM YÜKLENİYOR…");
       try{window.NovaForceAndroidAds.showRewardedAd()}catch(e){window.NovaForceGame.onAdUnavailable();}
     }else{
       applyRewardedContinue();
     }
   }
   function move(dx){if(state.mode!=='playing')return;const next=clamp(state.lane+dx,0,2);if(next!==state.lane){state.lane=next;audioTone(450,.09,'triangle',.025,280);haptic(8);burst(laneX(next,playerY()),playerY()+12,'#5dfcf1',4,70)}}
-  function phase(){if(state.mode!=='playing'||state.charge<100||state.phaseTime>0)return;state.charge=0;state.phaseTime=1.6;state.flash=.2;soundPhase();haptic([15,30,15]);toast('PHASE ENGAGED');burst(state.playerX,playerY(),'#5dfcf1',32,210);updateHud()}
+  function phase(){if(state.mode!=='playing'||state.charge<100||state.phaseTime>0)return;state.charge=0;state.phaseTime=1.6;state.flash=.2;soundPhase();haptic([15,30,15]);toast(menuText("PHASE ENGAGED","FAZ ETKİN"));burst(state.playerX,playerY(),'#5dfcf1',32,210);updateHud()}
   function burst(x,y,color,num=12,power=100){if(prefersReduced)num=Math.min(num,8);for(let i=0;i<num;i++){let a=Math.random()*Math.PI*2,s=rand(power*.25,power),life=rand(.27,.75);state.particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,r:rand(1.5,4),life,max:life,color})}if(state.particles.length>160)state.particles.splice(0,state.particles.length-160)}
   function soundCannon(){
     // Short, gentle twin pulse avoids overpowering the jet engine on mobile.
@@ -379,7 +383,7 @@ function end(){if(state.mode!=='playing')return;state.rumble=.5;state.flash=.6;b
             burst(laneX(ob.lane,ob.y),ob.y,'#ffd17b',6,60);
             audioTone(290,.08,'triangle',.03,135);
             if(ob.hp>0)break;
-            state.score+=300;toast('HEAVY BOMB +300','#ffe69e');
+            state.score+=300;toast(menuText("HEAVY BOMB +300","AĞIR BOMBA +300"),'#ffe69e');
           }
           ob.destroyed=true;
           const bx=laneX(ob.lane,ob.y),by=ob.y;
@@ -390,8 +394,8 @@ function end(){if(state.mode!=='playing')return;state.rumble=.5;state.flash=.6;b
           if(state.blastRings.length>18)state.blastRings.shift();
           state.flash=Math.max(state.flash,.065);
           soundExplosion(.38);
-          if(state.destroyedRockets%3===0)toast('+'+state.destroyedRockets*100+' · ROCKETS DOWN','#ffd28b');
-          else if(state.destroyedRockets===1)toast('DIRECT HIT! +100','#ffd28b');
+          if(state.destroyedRockets%3===0)toast('+'+state.destroyedRockets*100+menuText(" · ROCKETS DOWN"," · FÜZE İMHA"),'#ffd28b');
+          else if(state.destroyedRockets===1)toast(menuText("DIRECT HIT! +100","TAM İSABET! +100"),'#ffd28b');
           break;
         }
       }
@@ -448,7 +452,7 @@ function end(){if(state.mode!=='playing')return;state.rumble=.5;state.flash=.6;b
     const hp=state.elapsed>55?9:8;
     state.obstacles.push({kind:'bomb',lane,y:H*.19-45,id:Math.random(),hit:false,damaged:0,hp,maxHp:hp});
     state.alertTime=2.8;
-    $('incoming').textContent='⚠ HEAVY BOMB · '+hp+' HITS · DODGE!';
+    $('incoming').textContent=menuText("⚠ HEAVY BOMB · ","⚠ AĞIR BOMBA · ")+hp+menuText(" HITS · DODGE!"," İSABET · KAÇ!");
     $('incoming').classList.add('active');
     state.specialTimer=6.5+Math.random()*3.1;
     specialAlarm();
@@ -540,7 +544,7 @@ function end(){if(state.mode!=='playing')return;state.rumble=.5;state.flash=.6;b
         ob.warned=true;
         if(state.warningCooldown<=0){soundMissile();state.warningCooldown=2.35;}
       }
-if(!ob.hit&&prev<py && ob.y>=py){ob.hit=true;if(ob.lane===state.lane){if(ob.kind!=='spark'){if(state.phaseTime>0){state.score+=40;burst(laneX(ob.lane,py),py,'#6ffdf7',16,125);soundNoise(.23,.095,1700,600,'bandpass')}else if(state.hitShield<=0){loseLife();if(state.mode==='over')break}}else{state.combo=Math.min(state.combo+1,7);const gained=60+state.combo*15;state.score+=gained;state.charge=Math.min(100,state.charge+34);burst(laneX(ob.lane,py),py,'#6effe5',15,140);soundPickup(state.combo);haptic(15);if(state.charge>=100)toast('PHASE READY!');else if(state.combo%3===0)toast('+'+gained+' · '+state.combo+'× COMBO')}}else if(ob.kind!=='spark'){state.score+=15;soundNoise(.25,.049,2100,440,'bandpass')}else{state.combo=0}}}
+if(!ob.hit&&prev<py && ob.y>=py){ob.hit=true;if(ob.lane===state.lane){if(ob.kind!=='spark'){if(state.phaseTime>0){state.score+=40;burst(laneX(ob.lane,py),py,'#6ffdf7',16,125);soundNoise(.23,.095,1700,600,'bandpass')}else if(state.hitShield<=0){loseLife();if(state.mode==='over')break}}else{state.combo=Math.min(state.combo+1,7);const gained=60+state.combo*15;state.score+=gained;state.charge=Math.min(100,state.charge+34);burst(laneX(ob.lane,py),py,'#6effe5',15,140);soundPickup(state.combo);haptic(15);if(state.charge>=100)toast(menuText("PHASE READY!","FAZ HAZIR!"));else if(state.combo%3===0)toast('+'+gained+' · '+state.combo+menuText("× COMBO","× KOMBO"))}}else if(ob.kind!=='spark'){state.score+=15;soundNoise(.25,.049,2100,440,'bandpass')}else{state.combo=0}}}
     state.obstacles=state.obstacles.filter(ob=>!ob.destroyed&&ob.y<H+90);awardBonusLives();if(state.score>state.best){/* Personal best is saved after run */}updateHud()
   }
   function roundRect(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r)}
@@ -788,20 +792,18 @@ if(!ob.hit&&prev<py && ob.y>=py){ob.hit=true;if(ob.lane===state.lane){if(ob.kind
   function draw(){ctx.save();if(state.rumble>.03)ctx.translate(rand(-8,8)*state.rumble,rand(-8,8)*state.rumble);background();for(const ob of state.obstacles){if(!ob.destroyed)drawObstacle(ob)}drawShots();if(state.mode!=='menu')drawPlayer();drawBlastRings();drawParticles();if(state.flash>.01){ctx.fillStyle=`rgba(105,239,255,${state.flash*.08})`;ctx.fillRect(0,0,W,H)}ctx.restore()}
   function loop(ms){const t=ms*.001;const dt=Math.min(.04,Math.max(0,t-last));last=t;update(dt);draw();raf=requestAnimationFrame(loop)}
   $('start').addEventListener('click',start);$('restart').addEventListener('click',start);$('level2').addEventListener('click',goLevel2);$('level2-menu').addEventListener('click',goLevel2);refreshL2();$('continue').addEventListener('click',requestContinue);if(window.NovaForceAndroidAds){$('privacy-choice').hidden=false;$('privacy-choice').addEventListener('click',()=>{try{window.NovaForceAndroidAds.openPrivacyChoices()}catch(e){}})}$('resume').addEventListener('click',()=>setMode('playing'));$('quit').addEventListener('click',()=>{reset();setMode('menu')});$('pause').addEventListener('click',()=>{if(state.mode==='playing')setMode('paused')});$('left').addEventListener('click',()=>move(-1));$('right').addEventListener('click',()=>move(1));phaseBtn.addEventListener('click',phase);
-  $('sound').addEventListener('click',()=>{state.sound=!state.sound;safeWrite(STORAGE_SOUND,state.sound?'on':'off');$('sound').setAttribute('aria-label',state.sound?'Mute sound':'Unmute sound');$('sound-icon').setAttribute('d',state.sound?'M11 5 6 9H3v6h3l5 4V5Zm4 4a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12':'M11 5 6 9H3v6h3l5 4V5Zm5 4 5 6m0-6-5 6');if(state.sound){audioReady();audioTone(790,.16,'sine',.05,1100);startEngine();toast('SOUND ON')}else{stopEngine();toast('SOUND OFF')}});
-  $('share').addEventListener('click',async()=>{const url=(location.protocol==='http:'||location.protocol==='https:')?location.href:'';const data={title:'PULSE DRIFT by NovaForce Games',text:'Can you beat my score in NovaForce Games: PULSE DRIFT? ⚡',...(url?{url}:{})};try{if(navigator.share)await navigator.share(data);else if(navigator.clipboard && url){await navigator.clipboard.writeText(url);$('share').textContent='LINK COPIED ✓'}else{$('share').textContent='SHARE AFTER PUBLISHING'}}catch{}});
+  $('sound').addEventListener('click',()=>{state.sound=!state.sound;safeWrite(STORAGE_SOUND,state.sound?'on':'off');$('sound').setAttribute('aria-label',state.sound?menuText("Mute sound","Sesi kapat"):menuText("Unmute sound","Sesi aç"));$('sound-icon').setAttribute('d',state.sound?'M11 5 6 9H3v6h3l5 4V5Zm4 4a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12':'M11 5 6 9H3v6h3l5 4V5Zm5 4 5 6m0-6-5 6');if(state.sound){audioReady();audioTone(790,.16,'sine',.05,1100);startEngine();toast(menuText("SOUND ON","SES AÇIK"))}else{stopEngine();toast(menuText("SOUND OFF","SES KAPALI"))}});
+  $('share').addEventListener('click',async()=>{const url=(location.protocol==='http:'||location.protocol==='https:')?location.href:'';const data={title:'PULSE DRIFT by NovaForce Games',text:menuText("Can you beat my score in NovaForce Games: PULSE DRIFT? ⚡","NovaForce Games: PULSE DRIFT skorumu geçebilir misin? ⚡"),...(url?{url}:{})};try{if(navigator.share)await navigator.share(data);else if(navigator.clipboard && url){await navigator.clipboard.writeText(url);$('share').textContent=menuText("LINK COPIED ✓","BAĞLANTI KOPYALANDI ✓")}else{$('share').textContent=menuText("SHARE AFTER PUBLISHING","YAYINDAN SONRA PAYLAŞ")}}catch{}});
   let startX=null,startY=null;
   canvas.addEventListener('pointerdown',e=>{if(state.mode!=='playing')return;startX=e.clientX;startY=e.clientY;canvas.setPointerCapture&&canvas.setPointerCapture(e.pointerId)});
   canvas.addEventListener('pointerup',e=>{if(state.mode!=='playing'||startX===null)return;let dx=e.clientX-startX;let dy=e.clientY-startY;if(Math.abs(dx)>25 && Math.abs(dx)>Math.abs(dy)*.65)move(dx>0?1:-1);else if(Math.abs(dx)<22&&Math.abs(dy)<22)move(e.clientX<W/2?-1:1);startX=null;startY=null});
   canvas.addEventListener('pointercancel',()=>{startX=null;startY=null});
   window.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight',' ','ArrowUp','a','A','d','D','Escape','p','P','Enter'].includes(e.key))e.preventDefault();if(state.mode==='playing'){if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A')move(-1);else if(e.key==='ArrowRight'||e.key==='d'||e.key==='D')move(1);else if(e.key===' '||e.key==='ArrowUp')phase();else if(e.key==='Escape'||e.key==='p'||e.key==='P')setMode('paused')}else if(state.mode==='paused'&&(e.key==='Escape'||e.key==='p'||e.key==='P'||e.key==='Enter'))setMode('playing');else if((state.mode==='menu'||state.mode==='over')&&e.key==='Enter')start()});
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&state.mode==='playing')setMode('paused')});window.addEventListener('resize',resize,{passive:true});
-  const menuTR=(new URLSearchParams(location.search).get('lang')==='tr'||(new URLSearchParams(location.search).get('lang')!=='en'&&/^tr/i.test(navigator.language||'')));
-const menuText=(en,tr)=>menuTR?tr:en;
 function syncMenu(){ $('menu-best-value').textContent=String(state.best).padStart(5,'0');$('menu-sound').textContent=menuText('Sound: ','Ses: ')+(state.sound?menuText('On','Açık'):menuText('Off','Kapalı')); }
 for(const name of ['settings','help']){$('menu-'+name+'-toggle').addEventListener('click',()=>{const panel=$('menu-'+name),open=panel.hidden;for(const other of ['settings','help']){$('menu-'+other).hidden=true;$('menu-'+other+'-toggle').setAttribute('aria-expanded','false')}panel.hidden=!open;$('menu-'+name+'-toggle').setAttribute('aria-expanded',String(open));syncMenu()})}
 $('menu-sound').addEventListener('click',()=>{$('sound').click();syncMenu()});
-$('menu-best-label').textContent=menuText('PERSONAL BEST','EN YÜKSEK SKOR');$('menu-settings-toggle').textContent=menuText('⚙ Settings','⚙ Ayarlar');$('menu-help-toggle').textContent=menuText('? How to play','? Nasıl oynanır?');$('start').textContent=menuText('START RUN ↗','OYUNA BAŞLA ↗');document.querySelector('#start-screen .privacy-links a').textContent=menuText('Privacy','Gizlilik');syncMenu();
+$('menu-best-label').textContent=menuText(menuText("PERSONAL BEST","EN YÜKSEK SKOR"),'EN YÜKSEK SKOR');$('menu-settings-toggle').textContent=menuText('⚙ Settings','⚙ Ayarlar');$('menu-help-toggle').textContent=menuText('? How to play','? Nasıl oynanır?');$('start').textContent=menuText('START RUN ↗','OYUNA BAŞLA ↗');document.querySelector('#start-screen .privacy-links a').textContent=menuText('Privacy','Gizlilik');syncMenu();
 bestEl.textContent=String(state.best).padStart(5,'0');resize();updateHud();setMode('menu');raf=requestAnimationFrame(loop);
   // Standalone fresh-link build: do not register offline worker here.
 })();
