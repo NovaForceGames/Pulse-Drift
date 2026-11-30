@@ -59,5 +59,5 @@ final class ViewController: UIViewController, WKNavigationDelegate {
     }
 
     override var prefersStatusBarHidden: Bool { true }
-    override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .portrait }
+    override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .allButUpsideDown }
 }
