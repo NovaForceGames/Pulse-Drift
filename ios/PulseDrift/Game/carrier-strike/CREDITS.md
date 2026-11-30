@@ -13,9 +13,7 @@ The appearance of U.S. Department of Defense (DoW) visual information does not i
 ## Voice radio
 All tower/pilot voice lines were produced by NovaForce Games for this game.
 
-## Ambience and music (CC0 — pending owner approval, see OFFLINE-ASSETS.md §3)
-- War ambience: "War Ambience Loop" by qubodup (Freesound #239139), CC0 — derived from a public-domain U.S. Army video.
-- Carrier bridge ambience: "Battle Ship Carrier Bridge Operations Ambience" by qubodup (Freesound #162255), CC0 — derived from a public-domain U.S. government video.
+## Music (CC0)
 - Action music: "Epic Boss Battle [Seamlessly Looping]" by Juhani Junkala (SubspaceAudio, OpenGameArt), CC0.
 (CC0 requires no attribution; these credits are given voluntarily.)
 
@@ -42,9 +40,7 @@ does not imply or constitute DoW endorsement.
 RADIO VOICES
 Produced by NovaForce Games.
 
-AMBIENCE & MUSIC (CC0)
-War Ambience Loop — qubodup (Freesound), CC0
-Carrier Bridge Operations Ambience — qubodup (Freesound), CC0
+MUSIC (CC0)
 Epic Boss Battle — Juhani Junkala / SubspaceAudio (OpenGameArt), CC0
 
 SOFTWARE
