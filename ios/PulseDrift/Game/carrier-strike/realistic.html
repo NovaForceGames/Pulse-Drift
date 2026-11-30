@@ -32372,33 +32372,6 @@ var init_OutputPass = __esm({
         }
       }).catch(() => {
       });
-      ambGain = audio.createGain();
-      ambGain.gain.value = 0;
-      ambGain.connect(AM ? AM.env : master);
-      netGain = audio.createGain();
-      netGain.gain.value = 0;
-      netGain.connect(AM ? AM.radio : master);
-      fetch("audio/battle-amb.mp3").then((r) => r.arrayBuffer()).then((ab) => audio.decodeAudioData(ab)).then((buf) => {
-        ambOK = true;
-        if (ambGain) {
-          let s2 = audio.createBufferSource();
-          s2.buffer = buf;
-          s2.loop = true;
-          s2.connect(ambGain);
-          s2.start();
-        }
-      }).catch(() => {
-      });
-      fetch("audio/radio-net.mp3").then((r) => r.arrayBuffer()).then((ab) => audio.decodeAudioData(ab)).then((buf) => {
-        if (netGain) {
-          let s3 = audio.createBufferSource();
-          s3.buffer = buf;
-          s3.loop = true;
-          s3.connect(netGain);
-          s3.start();
-        }
-      }).catch(() => {
-      });
       padGain = audio.createGain();
       padGain.gain.value = 0.05;
       let pf = audio.createBiquadFilter();
@@ -34366,8 +34339,6 @@ var init_OutputPass = __esm({
         if (warGain) warGain.gain.setTargetAtTime(0, audio.currentTime, 1.4);
       }
       if (audio) {
-        if (ambGain) ambGain.gain.setTargetAtTime(soundOn && !recoveryAudio() ? sector === 4 ? radioBusy || radioQueue.length ? 0.65 : 1 : sector === 3 ? 0.4 : 0 : 0, audio.currentTime, 1.1);
-        if (netGain) netGain.gain.setTargetAtTime(soundOn && !recoveryAudio() ? sector === 4 ? radioBusy || radioQueue.length ? 0.3 : 0.5 : sector === 3 ? 0.18 : 0 : 0, audio.currentTime, 0.5);
       }
       updateWar(dt, now2);
       updateIntro(dt, now2);
@@ -34428,7 +34399,7 @@ var init_OutputPass = __esm({
     creditDialog.style.cssText = "color:white;background:#10283a;border:1px solid #7799aa;border-radius:12px;width:min(560px,92vw);max-height:85dvh;overflow:auto;touch-action:pan-y;overscroll-behavior:contain;padding:16px";
     const creditText = document.createElement("pre");
     creditText.style.cssText = "white-space:pre-wrap;font:12px/1.5 system-ui;user-select:text;touch-action:pan-y";
-    creditText.textContent = "CARRIER STRIKE\nA NovaForce Games production\n\nREAL AIRCRAFT SOUNDS \u2014 DVIDS (Public Domain)\nF-35C catapult launch & deck engine \u2014 CPO Brett Cote, U.S. Navy (USS Nimitz)\nArrested landing \u2014 PO1 Alfred Coffield, U.S. Navy (USS Nimitz)\nAfterburner takeoffs \u2014 SSgt Heidi Goodsell & SMSgt Michael Jackson, U.S. Air Force\nFlight-deck ambience \u2014 USS John C. Stennis\nSource: DVIDS \u2014 U.S. Department of Defense public-domain archive.\nThe appearance of U.S. Department of Defense visual information\ndoes not imply or constitute DoW endorsement.\n\nRADIO VOICES\nProduced by NovaForce Games.\n\nAMBIENCE & MUSIC (CC0)\nWar Ambience Loop \u2014 qubodup (Freesound), CC0\nCarrier Bridge Operations Ambience \u2014 qubodup (Freesound), CC0\nEpic Boss Battle \u2014 Juhani Junkala / SubspaceAudio (OpenGameArt), CC0\n\nSOFTWARE\nThree.js (r160) \u2014 MIT License, \xA9 Three.js contributors.";
+    creditText.textContent = "CARRIER STRIKE\nA NovaForce Games production\n\nREAL AIRCRAFT SOUNDS \u2014 DVIDS (Public Domain)\nF-35C catapult launch & deck engine \u2014 CPO Brett Cote, U.S. Navy (USS Nimitz)\nArrested landing \u2014 PO1 Alfred Coffield, U.S. Navy (USS Nimitz)\nAfterburner takeoffs \u2014 SSgt Heidi Goodsell & SMSgt Michael Jackson, U.S. Air Force\nFlight-deck ambience \u2014 USS John C. Stennis\nSource: DVIDS \u2014 U.S. Department of Defense public-domain archive.\nThe appearance of U.S. Department of Defense visual information\ndoes not imply or constitute DoW endorsement.\n\nRADIO VOICES\nProduced by NovaForce Games.\n\nMUSIC (CC0)\nEpic Boss Battle \u2014 Juhani Junkala / SubspaceAudio (OpenGameArt), CC0\n\nSOFTWARE\nThree.js (r160) \u2014 MIT License, \xA9 Three.js contributors.";
     const creditClose = document.createElement("button");
     creditClose.textContent = LANG === "tr" ? "KAPAT" : "CLOSE";
     creditClose.onclick = () => creditDialog.close();
@@ -34909,7 +34880,7 @@ var init_OutputPass = __esm({
     }
     let AM = null;
     let audio = null, master, engineGain, windGain, engineFilter, windFilter, tone, toneGain, soundOn = false;
-    let musicOn = false, bootTried = false, musicGain = null, intGain = null, drumGain = null, bassGain = null, leadGain = null, actGain = null, actBuf = null, ambGain = null, netGain = null, ambOK = false, mStep = 0, mNext = 0, padOsc = [], padGain = null, musicEnabled = true, mSection = "deck", mBpm = 100, mBpmT = 100;
+    let musicOn = false, bootTried = false, musicGain = null, intGain = null, drumGain = null, bassGain = null, leadGain = null, actGain = null, actBuf = null, mStep = 0, mNext = 0, padOsc = [], padGain = null, musicEnabled = true, mSection = "deck", mBpm = 100, mBpmT = 100;
     const CHORDS = [[73.42, 146.83, 174.61, 220], [58.27, 116.54, 146.83, 174.61], [87.31, 174.61, 220, 261.63], [65.41, 130.81, 164.81, 196]];
     document.querySelector("#musicBtn").onclick = () => {
       musicEnabled = !musicEnabled;
