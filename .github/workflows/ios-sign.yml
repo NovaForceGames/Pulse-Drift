@@ -8,7 +8,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   sign:
-    if: github.ref == 'refs/heads/ios-preparation'
+    if: github.ref == 'refs/heads/ios-preparation' || github.ref == 'refs/heads/v1.1-offline-assets'
     runs-on: macos-26-intel
     environment: ios-distribution
     timeout-minutes: 35
