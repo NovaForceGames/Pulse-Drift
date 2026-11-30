@@ -33324,13 +33324,20 @@ var init_OutputPass = __esm({
       if (!audio || sirenLoadStarted) return;
       sirenLoadStarted = true;
       const context = audio;
-      for (const [key, file] of [["alarm", "air-raid-alarm.mp3"], ["burst", "enemy-siren-burst.mp3"]]) {
-        fetch("audio/" + file).then(response => {
+      for (const [key, file] of [["alarm", "audio/air-raid-alarm.mp3"], ["burst", "audio/enemy-siren-burst.mp3"]]) {
+        const url = new URL(file, document.baseURI).href;
+        fetch(url).then(response => {
           if (!response.ok) throw new Error("HTTP " + response.status);
           return response.arrayBuffer();
-        }).then(bytes => context.decodeAudioData(bytes)).then(buffer => {
-          if (audio === context) sirenBuffers[key] = buffer;
-        }).catch(error => console.warn("Carrier Strike SFX unavailable:", file, error.message));
+        }).then(bytes => {
+          if (!bytes.byteLength) throw new Error("Empty audio file");
+          return context.decodeAudioData(bytes);
+        }).then(buffer => {
+          if (audio === context) {
+            sirenBuffers[key] = buffer;
+            console.info("Carrier Strike SFX ready:", url, buffer.duration);
+          }
+        }).catch(error => console.warn("Carrier Strike SFX unavailable:", url, error.message));
       }
     }, noteEnemySiren = function(now2) {
       if (!inSirenZone()) return;
