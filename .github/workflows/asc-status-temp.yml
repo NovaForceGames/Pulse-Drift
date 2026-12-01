@@ -1,0 +1,52 @@
+name: ASC status check (temp)
+on:
+  push:
+    branches: [v1.1-offline-assets]
+    paths: ['.github/workflows/asc-status-temp.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  status:
+    runs-on: macos-26-intel
+    timeout-minutes: 5
+    environment: ios-distribution
+    steps:
+      - name: Read ASC status
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          python3 - <<'PY'
+          import os, json, base64, time, tempfile, subprocess, urllib.request, urllib.error
+          def enc(b):
+              return base64.urlsafe_b64encode(b).rstrip(b'=').decode()
+          kid, issuer, key = (os.environ[n].strip() for n in ('ASC_KEY_ID','ASC_ISSUER_ID','ASC_PRIVATE_KEY'))
+          now = int(time.time())
+          msg = enc(json.dumps({'alg':'ES256','kid':kid,'typ':'JWT'}).encode()) + '.' + enc(json.dumps({'iss':issuer,'iat':now,'exp':now+600,'aud':'appstoreconnect-v1'}).encode())
+          with tempfile.TemporaryDirectory() as d:
+              p = d + '/key.p8'
+              open(p,'w').write(key)
+              os.chmod(p,0o600)
+              der = subprocess.run(['openssl','dgst','-sha256','-sign',p],input=msg.encode(),capture_output=True,check=True).stdout
+          n = der[3]
+          r = int.from_bytes(der[4:4+n],'big')
+          i = 4+n
+          s = int.from_bytes(der[i+2:i+2+der[i+1]],'big')
+          token = msg + '.' + enc(r.to_bytes(32,'big') + s.to_bytes(32,'big'))
+          def get(path):
+              req = urllib.request.Request('https://api.appstoreconnect.apple.com' + path, headers={'Authorization':'Bearer '+token})
+              try:
+                  with urllib.request.urlopen(req, timeout=30) as resp:
+                      return json.load(resp)
+              except urllib.error.HTTPError as e:
+                  return {'error': e.code}
+          app = '6838673515'
+          v = get(f'/v1/apps/{app}/appStoreVersions?fields[appStoreVersions]=versionString,appStoreState,createdDate&limit=5')
+          print('VERSIONS:', json.dumps(v)[:1200])
+          b = get(f'/v1/apps/{app}/builds?fields[builds]=version,processingState,uploadedDate,expired&limit=10')
+          print('BUILDS:', json.dumps(b)[:1500])
+          g = get(f'/v1/apps/{app}/betaGroups?fields[betaGroups]=name,isInternalGroup&limit=10')
+          print('GROUPS:', json.dumps(g)[:800])
+          PY
