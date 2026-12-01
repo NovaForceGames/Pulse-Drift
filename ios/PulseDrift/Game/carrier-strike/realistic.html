@@ -32358,14 +32358,20 @@ var init_OutputPass = __esm({
     }, startMusic = function() {
       if (musicOn || !audio) return;
       musicOn = true;
+      if (nativeMusic) {
+        // Reuse the already-running iOS player; start is idempotent across pages.
+        nativeMusic.postMessage({action:"start", level: musicEnabled && soundOn && !paused && !recoveryAudio() ? (sector === 4 ? 0.22 : 0.34) * 0.65 : 0});
+        musicDirector(performance.now());
+        return;
+      }
       const context = audio;
       musicGain = context.createGain();
       musicGain.gain.value = musicEnabled ? 0.34 : 0;
       musicGain.connect(AM ? AM.music : master);
-      fetch("audio/music-action.mp3").then(response => {
-        if (!response.ok) throw new Error("HTTP " + response.status);
-        return response.arrayBuffer();
-      }).then(bytes => context.decodeAudioData(bytes)).then(buf => {
+      carrierMusicBytes.then(bytes => {
+        if (!bytes || !bytes.byteLength) throw new Error("Empty music asset");
+        return context.decodeAudioData(bytes);
+      }).then(buf => {
         if (audio !== context || !musicOn) return;
         actBuf = buf;
         const src = context.createBufferSource();
@@ -32377,13 +32383,14 @@ var init_OutputPass = __esm({
       }).catch(error => console.warn("Carrier Strike music unavailable:", error.message));
       // No synthesized percussion or repeating fallback soundtrack.
     }, musicDirector = function(now2) {
-      if (!musicOn || !audio || !musicGain) return;
+      if (!musicOn || !audio || (!nativeMusic && !musicGain)) return;
       const duck = radioBusy || radioQueue.length > 0;
-      const base = musicEnabled && !recoveryAudio() ? sector === 4 ? 0.22 : 0.34 : 0;
+      const base = musicEnabled && soundOn && !paused && !recoveryAudio() ? sector === 4 ? 0.22 : 0.34 : 0;
       const level = duck ? base * 0.3 : base;
       if (musicGainTarget !== level) {
         musicGainTarget = level;
-        musicGain.gain.setTargetAtTime(level, audio.currentTime, duck ? 0.07 : 0.4);
+        if (nativeMusic) nativeMusic.postMessage({action:"level", level:level * 0.65});
+        else musicGain.gain.setTargetAtTime(level, audio.currentTime, duck ? 0.07 : 0.4);
       }
     }, audioStart = function(enableSound = false) {
       if (!audio) {
@@ -32507,6 +32514,7 @@ var init_OutputPass = __esm({
         master.gain.setTargetAtTime(0.65, audio.currentTime, 0.12);
         document.querySelector("#sound").textContent = L("SES KAPAT");
         if (!musicOn) startMusic();
+        else musicDirector(performance.now());
       }
       const syncAudioStatus = () => {
         const state = soundOn ? audio.state : "muted";
@@ -35126,13 +35134,18 @@ var init_OutputPass = __esm({
     const combatNoiseCache = Object.create(null);
     const distantBattleLast = { boom: -Infinity, gun: -Infinity };
     let audio = null, master, engineGain, windGain, engineFilter, windFilter, tone, toneGain, soundOn = false;
+    const nativeMusic = location.protocol === "file:" ? window.webkit?.messageHandlers?.gameMusic : null;
+    const carrierMusicBytes = nativeMusic ? null : fetch("audio/music-action.mp3").then(response => {
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      return response.arrayBuffer();
+    }).catch(error => { console.warn("Carrier Strike music unavailable:", error.message); return null; });
     let musicGainTarget = -1;
     let musicOn = false, bootTried = false, musicGain = null, intGain = null, drumGain = null, bassGain = null, leadGain = null, actGain = null, actBuf = null, mStep = 0, mNext = 0, padOsc = [], padGain = null, musicEnabled = true, mSection = "deck", mBpm = 100, mBpmT = 100;
     const CHORDS = [[73.42, 146.83, 174.61, 220], [58.27, 116.54, 146.83, 174.61], [87.31, 174.61, 220, 261.63], [65.41, 130.81, 164.81, 196]];
     document.querySelector("#musicBtn").onclick = () => {
       musicEnabled = !musicEnabled;
       document.querySelector("#musicBtn").textContent = L("M\xDCZ\u0130K: ") + (musicEnabled ? LANG === "en" ? "ON" : "A\xC7IK" : LANG === "en" ? "OFF" : "KAPALI");
-      if (musicGain && audio) { musicGainTarget = -1; musicDirector(performance.now()); }
+      if ((nativeMusic || musicGain) && audio) { musicGainTarget = -1; musicDirector(performance.now()); }
     };
     const MSECT = { deck: [104, 0.5, 0.55, 0.6, 0.1, 0.25], "intro-run": [118, 0.68, 0.72, 0.65, 0.22, 0.38], "intro-close": [122, 0.7, 0.6, 0.8, 0.3, 0.4], takeoff: [130, 0.95, 0.95, 0.8, 0.7, 0.7], cruise: [118, 0.6, 0.65, 0.6, 0.25, 0.35], "combat-near": [126, 0.8, 0.85, 0.65, 0.5, 0.6], combat: [136, 1, 1, 0.7, 0.85, 1], return: [108, 0.45, 0.5, 0.6, 0.15, 0.25], approach: [96, 0.5, 0.25, 0.8, 0, 0.12], landed: [92, 0.12, 0.15, 0.65, 0, 0.05], crashed: [84, 0.08, 0.1, 0.35, 0, 0] };
     let whineOsc, whineOsc2, whineFilter, whineGain, rumbleFilter, rumbleGain, abGain;
@@ -35194,6 +35207,7 @@ var init_OutputPass = __esm({
     document.querySelector("#sound").onclick = () => {
       if (soundOn) {
         soundOn = false;
+        musicDirector(performance.now());
         updateCombatSirens(performance.now());
         master.gain.cancelScheduledValues(audio.currentTime);
         master.gain.setTargetAtTime(0, audio.currentTime, 0.1);
@@ -35353,14 +35367,19 @@ var init_OutputPass = __esm({
       if (e.pointerId === thrId) thrId = null;
     });
     window.addEventListener("pointerdown", () => {
-      if (audio && audio.state === "suspended" && soundOn) audio.resume().catch(() => {
-      });
       if (!bootTried) {
         bootTried = true;
         audioStart();
         setTimeout(mHit, 80);
       }
-    }, true);
+    }, {capture:true, once:true});
+    // Touch activation can arrive at pointerup on iOS; do not start a second loop.
+    const resumeGestureAudio = () => {
+      if (audio && audio.state !== "running" && soundOn && !paused) audio.resume().catch(() => {});
+    };
+    window.addEventListener("pointerdown", resumeGestureAudio, true);
+    window.addEventListener("pointerup", resumeGestureAudio, true);
+    window.addEventListener("click", resumeGestureAudio, true);
     window.addEventListener("keydown", (e) => {
       if (e.key === "w" || e.key === "W") throttle = Math.min(1, throttle + 0.08);
       if (e.key === "s" || e.key === "S") throttle = Math.max(0, throttle - 0.08);
@@ -35665,6 +35684,7 @@ var init_OutputPass = __esm({
     pauseBtn.style.cssText = "position:fixed;top:120px;right:12px;z-index:30;padding:8px 10px;border-radius:10px;border:1px solid #ffffff44;background:#00000066;color:#fff;font-weight:700";
     pauseBtn.onclick = () => {
       paused = !paused;
+      musicDirector(performance.now());
       pauseBtn.textContent = paused ? L("\u25B6 DEVAM") : L("\u23F8 DURAKLAT");
       if (paused) {
         if (audio) audio.suspend();
