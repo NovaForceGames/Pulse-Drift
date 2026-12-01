@@ -1,5 +1,6 @@
 import UIKit
 import WebKit
+import AVFoundation
 
 /// Full-screen WKWebView host for the bundled HTML5 game.
 final class ViewController: UIViewController, WKNavigationDelegate {
@@ -16,6 +17,7 @@ final class ViewController: UIViewController, WKNavigationDelegate {
         config.mediaTypesRequiringUserActionForPlayback = .all
         if let entry = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "Game") {
             let controller = config.userContentController
+            controller.add(GameMusicHandler(gameDirectory: entry.deletingLastPathComponent()), name: "gameMusic")
             controller.addScriptMessageHandler(BundledAudioHandler(gameDirectory: entry.deletingLastPathComponent()),
                                                contentWorld: .page, name: "bundledAudio")
             controller.addUserScript(WKUserScript(source: BundledAudioHandler.script,
@@ -67,6 +69,87 @@ final class ViewController: UIViewController, WKNavigationDelegate {
 
     override var prefersStatusBarHidden: Bool { true }
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .allButUpsideDown }
+}
+
+// A single prepared player belongs to the web view, not either HTML document.
+// Only a user-initiated start message begins playback; navigation and level
+// changes never seek or create a second player.
+private final class GameMusicHandler: NSObject, WKScriptMessageHandler {
+    private let menuPage: String
+    private let carrierPage: String
+    private var player: AVAudioPlayer?
+    private var started = false
+    private var interrupted = false
+
+    init(gameDirectory: URL) {
+        menuPage = gameDirectory.appendingPathComponent("index.html").standardizedFileURL.resolvingSymlinksInPath().path
+        carrierPage = gameDirectory.appendingPathComponent("carrier-strike/realistic.html").standardizedFileURL.resolvingSymlinksInPath().path
+        super.init()
+        let file = gameDirectory.appendingPathComponent("carrier-strike/audio/music-action.mp3")
+        do {
+            let music = try AVAudioPlayer(contentsOf: file)
+            music.numberOfLoops = -1
+            music.volume = 0
+            player = music
+            let prepared = music.prepareToPlay()
+            print("Pulse Drift music ready:", prepared, music.duration)
+        } catch {
+            print("Pulse Drift music unavailable:", error.localizedDescription)
+        }
+        let nc = NotificationCenter.default
+        nc.addObserver(self, selector: #selector(willResignActive(_:)), name: UIApplication.willResignActiveNotification, object: nil)
+        nc.addObserver(self, selector: #selector(didBecomeActive(_:)), name: UIApplication.didBecomeActiveNotification, object: nil)
+        nc.addObserver(self, selector: #selector(audioInterrupted(_:)), name: AVAudioSession.interruptionNotification, object: nil)
+    }
+
+    deinit { NotificationCenter.default.removeObserver(self) }
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame,
+              let origin = message.frameInfo.request.url, origin.isFileURL,
+              let payload = message.body as? [String: Any],
+              let action = payload["action"] as? String,
+              let number = payload["level"] as? NSNumber,
+              number.doubleValue.isFinite,
+              let player = player else { return }
+        let path = origin.standardizedFileURL.resolvingSymlinksInPath().path
+        guard path == menuPage || path == carrierPage else { return }
+        guard action == "start" || action == "level" else { return }
+        let level = Float(min(1, max(0, number.doubleValue)))
+        if player.isPlaying {
+            player.setVolume(level, fadeDuration: 0.12)
+        } else {
+            player.volume = level
+        }
+        if action == "start" {
+            started = true
+            resumeIfNeeded()
+        }
+    }
+
+    private func resumeIfNeeded() {
+        guard started, !interrupted, UIApplication.shared.applicationState == .active,
+              let player = player, !player.isPlaying else { return }
+        if !player.play() { print("Pulse Drift music playback failed") }
+    }
+
+    @objc private func willResignActive(_ note: Notification) { player?.pause() }
+    @objc private func didBecomeActive(_ note: Notification) { resumeIfNeeded() }
+
+    @objc private func audioInterrupted(_ note: Notification) {
+        guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+              let type = AVAudioSession.InterruptionType(rawValue: raw) else { return }
+        if type == .began {
+            interrupted = true
+            player?.pause()
+        } else {
+            interrupted = false
+            let rawOptions = note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
+            if AVAudioSession.InterruptionOptions(rawValue: rawOptions).contains(.shouldResume) {
+                resumeIfNeeded()
+            }
+        }
+    }
 }
 
 // WKWebView's file:// fetch can reject local media even when the Web Audio
