@@ -32531,6 +32531,7 @@ var init_OutputPass = __esm({
       g.connect(master);
       n.start(t);
     }, flushRadio = function() {
+      enemyRadioQueue.length = 0;
       radioQueue.length = 0;
       radioToken++;
       if (window.speechSynthesis) speechSynthesis.cancel();
@@ -32541,6 +32542,7 @@ var init_OutputPass = __esm({
       radioQueue.push(...msg.split("|"));
       pumpRadio();
     }, crashRadio = function(msg) {
+      enemyRadioQueue.length = 0;
       radioQueue.length = 0;
       radioToken++;
       stopClip();
@@ -32723,18 +32725,30 @@ var init_OutputPass = __esm({
         if (token === radioToken) setTimeout(safeFinish, minHold);
       });
     }, pumpRadio = function() {
-      if (radioBusy || !radioQueue.length || !soundOn) return;
-      let line = radioQueue.shift(), pilot = line.startsWith("Pilot:"), phrase = line.replace(/^(Pilot|Kule):\s*/, "");
+      if (radioBusy || !soundOn) return;
+      let line;
+      if (radioQueue.length) line = radioQueue.shift();
+      else {
+        if (!enemyRadioQueue.length) return;
+        if (!canCombat()) { enemyRadioQueue.length = 0; return; }
+        if (paused) return;
+        const now = performance.now();
+        while (enemyRadioQueue.length && enemyRadioQueue[0].expires <= now) enemyRadioQueue.shift();
+        if (!enemyRadioQueue.length) return;
+        line = enemyRadioQueue.shift().line;
+      }
+      let pilot = line.startsWith("Pilot:"), enemy = line.startsWith("Enemy:"), phrase = line.replace(/^(Pilot|Kule|Enemy):\s*/, "");
       radioBusy = true;
       let token = ++radioToken;
-      document.querySelector("#radioText").textContent = (pilot ? L("P\u0130LOT: ") : L("KULE: ")) + phrase;
+      document.querySelector("#radioText").textContent = (enemy ? (LANG === "tr" ? "DÜŞMAN: " : "ENEMY: ") : pilot ? L("P\u0130LOT: ") : L("KULE: ")) + phrase;
       radioBurst();
       let finish = () => {
         if (token !== radioToken) return;
-        radioToken++;
+        const finishToken = ++radioToken;
         activeUtterance = null;
         radioBurst();
         setTimeout(() => {
+          if (finishToken !== radioToken) return;
           radioBusy = false;
           pumpRadio();
         }, 420);
@@ -32744,7 +32758,8 @@ var init_OutputPass = __esm({
         playClip(clipUrl, finish, token, line);
         return;
       }
-      if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
+      // Enemy lines are recorded clips only; never fall back to tower TTS.
+      if (enemy || !window.speechSynthesis || !window.SpeechSynthesisUtterance) {
         setTimeout(finish, 1600);
         return;
       }
@@ -32951,6 +32966,10 @@ var init_OutputPass = __esm({
         }
       });
     }, resetWar = function() {
+      enemyRadioQueue.length = 0;
+      enemyRadioSaid.clear();
+      enemyContacts.clear();
+      enemyFighterLosses = 0;
       for (let c of convoy) {
         c.alive = true;
         c.g.rotation.z = 0;
@@ -32994,6 +33013,12 @@ var init_OutputPass = __esm({
             if (t.rotor) t.rotor.rotation.y += dt * 5;
             if (t.g.position.y <= gy + 2) {
               t.falling = false;
+              if (t.kind === "jet") {
+                enemyFighterLosses++;
+                enemyRadio("down");
+                // Retreat is a radio order, not a change to flight AI.
+                if (enemyFighterLosses >= 2 && targets.some(other => other.alive && other.kind === "jet")) enemyRadio("retreat");
+              }
               t.g.position.y = gy + 1.2;
               t.g.rotation.x = 0;
               t.g.rotation.z = 0.4;
@@ -33396,6 +33421,10 @@ var init_OutputPass = __esm({
         lockHUD.style.display = "none";
         return;
       }
+      if (enemyContacts.size < 2 && soundOn) {
+        const contact = targets.find(t => t.alive && t.kind === "jet" && !enemyContacts.has(t) && jet.position.distanceToSquared(t.g.position) < 810000);
+        if (contact && enemyRadio(enemyContacts.size ? "contact2" : "contact")) enemyContacts.add(contact);
+      }
       let air = targets.filter((t) => t.alive && t.air).sort((a, b) => jet.position.distanceToSquared(a.g.position) - jet.position.distanceToSquared(b.g.position))[0];
       if (air) {
         let d = air.g.position.clone().sub(jet.position), angle = Math.atan2(-d.x, -d.z) - headingA;
@@ -33447,6 +33476,12 @@ var init_OutputPass = __esm({
           let p2 = t.g.position;
           let m = mesh(scene, new T.SphereGeometry(0.7, 6, 5), new T.MeshBasicMaterial({ color: 16729122 }), p2.x, p2.y + 5, p2.z);
           bullets.push({ m, dest: jet.position.clone(), life: 1.2, enemy: true });
+          // Existing aimed enemy projectile is the audio-only proxy for lock/launch.
+          // No new radar, missile physics, or damage changes.
+          if (t.kind === "jet") {
+            enemyRadio("lock");
+            enemyRadio("missile");
+          }
         }
       }
       for (let i = bullets.length - 1; i >= 0; i--) {
@@ -33541,6 +33576,7 @@ var init_OutputPass = __esm({
             wreckGroup(b.target.g);
             if (b.target.air) {
               b.target.falling = true;
+              if (b.target.kind === "jet") enemyRadio("hit");
             } else {
               b.target.g.rotation.z = 0.17;
               b.target.g.rotation.x = 0.05;
@@ -34405,6 +34441,7 @@ var init_OutputPass = __esm({
       if (audio) {
       }
       updateWar(dt, now2);
+      if (enemyRadioQueue.length && !radioBusy) pumpRadio();
       updateCombatSirens(now2);
       updateIntro(dt, now2);
       sun.position.set(jet.position.x - 165, jet.position.y + 116, jet.position.z + 88);
@@ -35100,9 +35137,22 @@ var init_OutputPass = __esm({
     const MSECT = { deck: [104, 0.5, 0.55, 0.6, 0.1, 0.25], "intro-run": [118, 0.68, 0.72, 0.65, 0.22, 0.38], "intro-close": [122, 0.7, 0.6, 0.8, 0.3, 0.4], takeoff: [130, 0.95, 0.95, 0.8, 0.7, 0.7], cruise: [118, 0.6, 0.65, 0.6, 0.25, 0.35], "combat-near": [126, 0.8, 0.85, 0.65, 0.5, 0.6], combat: [136, 1, 1, 0.7, 0.85, 1], return: [108, 0.45, 0.5, 0.6, 0.15, 0.25], approach: [96, 0.5, 0.25, 0.8, 0, 0.12], landed: [92, 0.12, 0.15, 0.65, 0, 0.05], crashed: [84, 0.08, 0.1, 0.35, 0, 0] };
     let whineOsc, whineOsc2, whineFilter, whineGain, rumbleFilter, rumbleGain, abGain;
     let radioQueue = [], radioBusy = false, radioToken = 0, activeUtterance = null;
+    // Enemy chatter is low priority: never replace or clear tower/pilot messages.
+    const ENEMY_LINES = {"contact":"Enemy: Viper One to all flights. I have the bandit on scope — moving to engage.","contact2":"Enemy: Viper flight, enemy jet over the island. Weapons free — all aircraft, engage!","lock":"Enemy: Viper One. I have him locked — he cannot shake me.","missile":"Enemy: Viper One, fox three! Missile away!","hit":"Enemy: Viper Two is hit! I'm hit — breaking off!","down":"Enemy: Mayday, mayday! Viper One is going down!","retreat":"Enemy: Viper flight, fall back! We've lost too many — retreat, retreat!"};
+    const enemyRadioQueue = [], enemyRadioSaid = new Set(), enemyContacts = new Set();
+    let enemyFighterLosses = 0;
+    function enemyRadio(key) {
+      if (!soundOn || paused || !canCombat() || enemyRadioSaid.has(key)) return false;
+      const now = performance.now();
+      while (enemyRadioQueue.length && enemyRadioQueue[0].expires <= now) enemyRadioQueue.shift();
+      if (enemyRadioQueue.length >= 5) return false;
+      enemyRadioQueue.push({ line: ENEMY_LINES[key], expires: now + 20000 });
+      enemyRadioSaid.add(key);
+      return true;
+    }
     const chatterLines = ["Kule: Viper Two, Sea Giant. Wind two seven zero at eight, cleared for takeoff.|Pilot: Cleared for takeoff, Viper Two.", "Pilot: Sea Giant, Ghostrider Three, one zero miles south, inbound for recovery.|Kule: Ghostrider Three, roger. Expect Charlie on the hour.", "Kule: Ghostrider Three, call the ball.|Pilot: Ghostrider Three, ball, four point zero.|Kule: Roger ball, Ghostrider Three.", "Pilot: Sea Giant, Viper Two, ready at catapult two.|Kule: Viper Two, roger. Stand by for the launch."];
     let nextChatter = 4e4;
-    const CLIPS = { "Kule: Eagle One, Sea Giant. Wind two seven zero at eight, deck is clear. Cleared for takeoff.": "audio/tower-cleared-takeoff.mp3", "Kule: Eagle One, rotate.": "audio/tower-rotate.mp3", "Kule: Eagle One, roger. Call the ball.": "audio/tower-call-the-ball.mp3", "Kule: Roger ball. Wind one five, deck steady. Cleared to land.": "audio/tower-cleared-land.mp3", "Kule: Eagle One, correct your alignment.": "audio/tower-correct-alignment.mp3", "Kule: Eagle One, check your altitude.": "audio/tower-check-altitude.mp3", "Kule: Welcome aboard, Eagle One.": "audio/tower-welcome-aboard.mp3", "Pilot: Eagle One, three down and locked, on final.": "audio/pilot-three-down.mp3", "Pilot: Eagle One, ball, three point five.": "audio/pilot-ball.mp3", "Pilot: Cleared to land, Eagle One.": "audio/pilot-cleared-land.mp3", "Pilot: Mayday, mayday, mayday! Eagle One is going down!": "audio/pilot-mayday-going-down-loud.mp3", "Pilot: Thanks, tower. Mission complete.": "audio/pilot-mission-complete.mp3", "Kule: Bolter, bolter! Go around, Eagle One. Climb to one thousand.": "audio/tower-bolter.mp3", "Kule: Eagle One, Sea Giant Tower, radio check. How do you read me?": "audio/tower-radio-check.mp3", "Kule: Eagle One, Sea Giant. Case One approved. Report see me at one zero.": "audio/tower-case-one.mp3", "Kule: Eagle One, Sea Giant. Rescue helicopter is launching now.": "audio/tower-rescue-heli.mp3", "Kule: Eagle One, Sea Giant. Rescue is on the way.": "audio/tower-rescue-way.mp3", "Kule: Eagle One, Sea Giant. Rescue is on the way. Hold on.": "audio/tower-rescue-hold.mp3", "Kule: Eagle One, check your gear.": "audio/tower-check-gear.mp3", "Kule: Eagle One, crash crew is rolling. Hold position.": "audio/tower-crash-crew.mp3", "Kule: Eagle One, crossing friendly land.": "audio/tower-crossing-land.mp3", "Kule: Eagle One, defensive! Bandits firing on you.": "audio/tower-defensive.mp3", "Kule: Eagle One, entering combat zone. You are cleared hot, weapons free.": "audio/tower-cleared-hot.mp3", "Kule: Eagle One, positive rate. Contact departure, one two four point five.": "audio/tower-positive-rate.mp3", "Kule: Eagle One, time expired. Mission aborted.": "audio/tower-time-expired.mp3", "Kule: Read you five by five, Eagle One.": "audio/tower-five-by-five.mp3", "Kule: Roger, proceed to the exercise island.": "audio/tower-proceed-island.mp3", "Kule: Warning, approaching hostile exercise zone.": "audio/tower-warning-zone.mp3", "Kule: Good hit, Eagle One. Splash one.": "audio/tower-good-hit.mp3", "Kule: All targets destroyed. Outstanding work, Eagle One.": "audio/tower-all-targets.mp3", "Kule: Touchdown confirmed. Good trap, wire 1, Eagle One.": "audio/tower-trap-wire-1.mp3", "Kule: Touchdown confirmed. Good trap, wire 2, Eagle One.": "audio/tower-trap-wire-2.mp3", "Kule: Touchdown confirmed. Good trap, wire 3, Eagle One.": "audio/tower-trap-wire-3.mp3", "Kule: Touchdown confirmed. Good trap, wire 4, Eagle One.": "audio/tower-trap-wire-4.mp3", "Pilot: Cleared for takeoff, Eagle One.": "audio/pilot-cleared-takeoff.mp3", "Pilot: Cleared hot, weapons free, Eagle One.": "audio/pilot-cleared-hot.mp3", "Pilot: Cleared hot, weapons free \u2014 tally ho! Bandits in sight, Eagle One!": "audio/pilot-tally-ho.mp3", "Pilot: Taking fire! Taking fire \u2014 breaking, defending!": "audio/pilot-defending-a.mp3", "Pilot: Rounds coming in! They are right on me \u2014 evading, evading!": "audio/pilot-defending-b.mp3", "Pilot: I am hit! I am hit \u2014 she is shaking, but I am still flying!": "audio/pilot-hit-a.mp3", "Pilot: Heavy damage! I can barely hold her together!": "audio/pilot-hit-b.mp3", "Pilot: Splash one! Got him \u2014 target destroyed!": "audio/pilot-splash-joy.mp3", "Pilot: All targets complete! Sky is clear \u2014 coming home, Sea Giant!": "audio/pilot-all-clear.mp3", "Pilot: Tally! Tally! Enemy aircraft in sight!": "audio/pilot-tally-first.mp3", "Pilot: I've got him! Lock is good \u2014 I've got him!": "audio/pilot-got-him.mp3", "Pilot: Mayday, mayday! Eagle One is going down!": "audio/pilot-mayday-going-down-loud.mp3", "Pilot: Copy, defending, Eagle One.": "audio/pilot-defending.mp3", "Pilot: Copy, mission aborted, Eagle One.": "audio/pilot-mission-aborted.mp3", "Pilot: Departure, one two four point five, Eagle One.": "audio/pilot-departure.mp3", "Pilot: Eagle One, airborne.": "audio/pilot-airborne.mp3", "Pilot: Eagle One, feet wet.": "audio/pilot-feet-wet.mp3", "Pilot: Mayday, mayday! Eagle One crashed on the deck!": "audio/pilot-mayday-deck-loud.mp3", "Pilot: Mayday, mayday! Eagle One is in the water!": "audio/pilot-mayday-water-loud.mp3", "Pilot: Mayday, mayday! We hit a building, Eagle One is down!": "audio/pilot-mayday-building-loud.mp3", "Pilot: Roger, bolter, going around.": "audio/pilot-bolter.mp3", "Pilot: Roger, braking.": "audio/pilot-braking.mp3", "Pilot: Roger, continuing outbound.": "audio/pilot-continuing.mp3", "Pilot: Roger, returning.": "audio/pilot-returning.mp3", "Pilot: Roger.": "audio/pilot-roger.mp3", "Pilot: Sea Giant Tower, Eagle One, catapult one, ready for departure.": "audio/pilot-catapult-ready.mp3", "Pilot: Sea Giant, Eagle One, two zero miles out, requesting Case One recovery.": "audio/pilot-case-one-req.mp3", "Pilot: Tower, Eagle One, loud and clear. How me?": "audio/pilot-radio-check.mp3", "Pilot: Tower, island in sight.": "audio/pilot-island-sight.mp3", "Pilot: Wilco, Eagle One.": "audio/pilot-wilco.mp3", "Pilot: Splash one, copy.": "audio/pilot-splash-copy.mp3", "Pilot: Copy, all targets complete. Returning to base.": "audio/pilot-all-targets-copy.mp3", "Pilot: Copy, taxi forward, Eagle One.": "audio/pilot-taxi-forward.mp3", "Kule: Viper Two, Sea Giant. Wind two seven zero at eight, cleared for takeoff.": "audio/tower-viper-cleared.mp3", "Pilot: Cleared for takeoff, Viper Two.": "audio/pilot-viper-cleared.mp3", "Pilot: Sea Giant, Ghostrider Three, one zero miles south, inbound for recovery.": "audio/pilot-ghost-inbound.mp3", "Kule: Ghostrider Three, roger. Expect Charlie on the hour.": "audio/tower-ghost-roger.mp3", "Kule: Ghostrider Three, call the ball.": "audio/tower-ghost-ball.mp3", "Pilot: Ghostrider Three, ball, four point zero.": "audio/pilot-ghost-ball.mp3", "Kule: Roger ball, Ghostrider Three.": "audio/tower-ghost-roger-ball.mp3", "Pilot: Sea Giant, Viper Two, ready at catapult two.": "audio/pilot-viper-cat2.mp3", "Kule: Viper Two, roger. Stand by for the launch.": "audio/tower-viper-standby.mp3" };
+    const CLIPS = { "Enemy: Viper One to all flights. I have the bandit on scope — moving to engage.": "audio/enemy-contact.mp3", "Enemy: Viper flight, enemy jet over the island. Weapons free — all aircraft, engage!": "audio/enemy-contact-2.mp3", "Enemy: Viper One. I have him locked — he cannot shake me.": "audio/enemy-lock.mp3", "Enemy: Viper One, fox three! Missile away!": "audio/enemy-missile.mp3", "Enemy: Viper Two is hit! I'm hit — breaking off!": "audio/enemy-hit.mp3", "Enemy: Mayday, mayday! Viper One is going down!": "audio/enemy-down.mp3", "Enemy: Viper flight, fall back! We've lost too many — retreat, retreat!": "audio/enemy-retreat.mp3", "Kule: Eagle One, Sea Giant. Wind two seven zero at eight, deck is clear. Cleared for takeoff.": "audio/tower-cleared-takeoff.mp3", "Kule: Eagle One, rotate.": "audio/tower-rotate.mp3", "Kule: Eagle One, roger. Call the ball.": "audio/tower-call-the-ball.mp3", "Kule: Roger ball. Wind one five, deck steady. Cleared to land.": "audio/tower-cleared-land.mp3", "Kule: Eagle One, correct your alignment.": "audio/tower-correct-alignment.mp3", "Kule: Eagle One, check your altitude.": "audio/tower-check-altitude.mp3", "Kule: Welcome aboard, Eagle One.": "audio/tower-welcome-aboard.mp3", "Pilot: Eagle One, three down and locked, on final.": "audio/pilot-three-down.mp3", "Pilot: Eagle One, ball, three point five.": "audio/pilot-ball.mp3", "Pilot: Cleared to land, Eagle One.": "audio/pilot-cleared-land.mp3", "Pilot: Mayday, mayday, mayday! Eagle One is going down!": "audio/pilot-mayday-going-down-loud.mp3", "Pilot: Thanks, tower. Mission complete.": "audio/pilot-mission-complete.mp3", "Kule: Bolter, bolter! Go around, Eagle One. Climb to one thousand.": "audio/tower-bolter.mp3", "Kule: Eagle One, Sea Giant Tower, radio check. How do you read me?": "audio/tower-radio-check.mp3", "Kule: Eagle One, Sea Giant. Case One approved. Report see me at one zero.": "audio/tower-case-one.mp3", "Kule: Eagle One, Sea Giant. Rescue helicopter is launching now.": "audio/tower-rescue-heli.mp3", "Kule: Eagle One, Sea Giant. Rescue is on the way.": "audio/tower-rescue-way.mp3", "Kule: Eagle One, Sea Giant. Rescue is on the way. Hold on.": "audio/tower-rescue-hold.mp3", "Kule: Eagle One, check your gear.": "audio/tower-check-gear.mp3", "Kule: Eagle One, crash crew is rolling. Hold position.": "audio/tower-crash-crew.mp3", "Kule: Eagle One, crossing friendly land.": "audio/tower-crossing-land.mp3", "Kule: Eagle One, defensive! Bandits firing on you.": "audio/tower-defensive.mp3", "Kule: Eagle One, entering combat zone. You are cleared hot, weapons free.": "audio/tower-cleared-hot.mp3", "Kule: Eagle One, positive rate. Contact departure, one two four point five.": "audio/tower-positive-rate.mp3", "Kule: Eagle One, time expired. Mission aborted.": "audio/tower-time-expired.mp3", "Kule: Read you five by five, Eagle One.": "audio/tower-five-by-five.mp3", "Kule: Roger, proceed to the exercise island.": "audio/tower-proceed-island.mp3", "Kule: Warning, approaching hostile exercise zone.": "audio/tower-warning-zone.mp3", "Kule: Good hit, Eagle One. Splash one.": "audio/tower-good-hit.mp3", "Kule: All targets destroyed. Outstanding work, Eagle One.": "audio/tower-all-targets.mp3", "Kule: Touchdown confirmed. Good trap, wire 1, Eagle One.": "audio/tower-trap-wire-1.mp3", "Kule: Touchdown confirmed. Good trap, wire 2, Eagle One.": "audio/tower-trap-wire-2.mp3", "Kule: Touchdown confirmed. Good trap, wire 3, Eagle One.": "audio/tower-trap-wire-3.mp3", "Kule: Touchdown confirmed. Good trap, wire 4, Eagle One.": "audio/tower-trap-wire-4.mp3", "Pilot: Cleared for takeoff, Eagle One.": "audio/pilot-cleared-takeoff.mp3", "Pilot: Cleared hot, weapons free, Eagle One.": "audio/pilot-cleared-hot.mp3", "Pilot: Cleared hot, weapons free \u2014 tally ho! Bandits in sight, Eagle One!": "audio/pilot-tally-ho.mp3", "Pilot: Taking fire! Taking fire \u2014 breaking, defending!": "audio/pilot-defending-a.mp3", "Pilot: Rounds coming in! They are right on me \u2014 evading, evading!": "audio/pilot-defending-b.mp3", "Pilot: I am hit! I am hit \u2014 she is shaking, but I am still flying!": "audio/pilot-hit-a.mp3", "Pilot: Heavy damage! I can barely hold her together!": "audio/pilot-hit-b.mp3", "Pilot: Splash one! Got him \u2014 target destroyed!": "audio/pilot-splash-joy.mp3", "Pilot: All targets complete! Sky is clear \u2014 coming home, Sea Giant!": "audio/pilot-all-clear.mp3", "Pilot: Tally! Tally! Enemy aircraft in sight!": "audio/pilot-tally-first.mp3", "Pilot: I've got him! Lock is good \u2014 I've got him!": "audio/pilot-got-him.mp3", "Pilot: Mayday, mayday! Eagle One is going down!": "audio/pilot-mayday-going-down-loud.mp3", "Pilot: Copy, defending, Eagle One.": "audio/pilot-defending.mp3", "Pilot: Copy, mission aborted, Eagle One.": "audio/pilot-mission-aborted.mp3", "Pilot: Departure, one two four point five, Eagle One.": "audio/pilot-departure.mp3", "Pilot: Eagle One, airborne.": "audio/pilot-airborne.mp3", "Pilot: Eagle One, feet wet.": "audio/pilot-feet-wet.mp3", "Pilot: Mayday, mayday! Eagle One crashed on the deck!": "audio/pilot-mayday-deck-loud.mp3", "Pilot: Mayday, mayday! Eagle One is in the water!": "audio/pilot-mayday-water-loud.mp3", "Pilot: Mayday, mayday! We hit a building, Eagle One is down!": "audio/pilot-mayday-building-loud.mp3", "Pilot: Roger, bolter, going around.": "audio/pilot-bolter.mp3", "Pilot: Roger, braking.": "audio/pilot-braking.mp3", "Pilot: Roger, continuing outbound.": "audio/pilot-continuing.mp3", "Pilot: Roger, returning.": "audio/pilot-returning.mp3", "Pilot: Roger.": "audio/pilot-roger.mp3", "Pilot: Sea Giant Tower, Eagle One, catapult one, ready for departure.": "audio/pilot-catapult-ready.mp3", "Pilot: Sea Giant, Eagle One, two zero miles out, requesting Case One recovery.": "audio/pilot-case-one-req.mp3", "Pilot: Tower, Eagle One, loud and clear. How me?": "audio/pilot-radio-check.mp3", "Pilot: Tower, island in sight.": "audio/pilot-island-sight.mp3", "Pilot: Wilco, Eagle One.": "audio/pilot-wilco.mp3", "Pilot: Splash one, copy.": "audio/pilot-splash-copy.mp3", "Pilot: Copy, all targets complete. Returning to base.": "audio/pilot-all-targets-copy.mp3", "Pilot: Copy, taxi forward, Eagle One.": "audio/pilot-taxi-forward.mp3", "Kule: Viper Two, Sea Giant. Wind two seven zero at eight, cleared for takeoff.": "audio/tower-viper-cleared.mp3", "Pilot: Cleared for takeoff, Viper Two.": "audio/pilot-viper-cleared.mp3", "Pilot: Sea Giant, Ghostrider Three, one zero miles south, inbound for recovery.": "audio/pilot-ghost-inbound.mp3", "Kule: Ghostrider Three, roger. Expect Charlie on the hour.": "audio/tower-ghost-roger.mp3", "Kule: Ghostrider Three, call the ball.": "audio/tower-ghost-ball.mp3", "Pilot: Ghostrider Three, ball, four point zero.": "audio/pilot-ghost-ball.mp3", "Kule: Roger ball, Ghostrider Three.": "audio/tower-ghost-roger-ball.mp3", "Pilot: Sea Giant, Viper Two, ready at catapult two.": "audio/pilot-viper-cat2.mp3", "Kule: Viper Two, roger. Stand by for the launch.": "audio/tower-viper-standby.mp3" };
     let radioChain = null, clipBufs = {}, clipSrc = null, clipBed = null, radioLP = null;
     let realBufs = {}, engRec = null, engRecGain = null, deckSrc = null, deckGain = null, abRecOn = false;
     document.querySelector("#testSound").onclick = () => {
