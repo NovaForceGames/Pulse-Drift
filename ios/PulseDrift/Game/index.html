@@ -150,20 +150,38 @@ document.documentElement.lang=menuTR?'tr':'en';if(menuTR){const walker=document.
   const carrierTR=menuTR;function refreshCarrier(){let unlocked=state.best>=15000;for(let id of ['carrier-menu','carrier-end']){let b=$(id);b.disabled=!unlocked;b.textContent=unlocked?menuText('LEVEL 2 · CARRIER STRIKE ↗','SEVİYE 2 · CARRIER STRIKE ↗'):(carrierTR?'🔒 LEVEL 2 · 15.000 PUAN':'🔒 LEVEL 2 · 15,000 POINTS');b.onclick=()=>{if(state.best>=15000)location.href='carrier-strike/realistic.html?from=pulsedrift&score='+Math.floor(state.best)}}}function setMode(mode){refreshCarrier();state.mode=mode;app.dataset.mode=mode;$('start-screen').classList.toggle('hidden',mode!=='menu');$('pause-screen').classList.toggle('hidden',mode!=='paused');$('end-screen').classList.toggle('hidden',mode!=='over');$('pause').disabled=mode!=='playing';$('pause').style.opacity=mode==='playing'?'1':'.4';if(mode==='playing')startEngine();else stopEngine();syncMenuMusic()}
   function resize(){const oldW=W; W=window.innerWidth;H=window.innerHeight;DPR=Math.min(window.devicePixelRatio||1,2);canvas.width=Math.floor(W*DPR);canvas.height=Math.floor(H*DPR);canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(DPR,0,0,DPR,0,0);if(!state.stars.length||Math.abs(oldW-W)>90)state.stars=Array.from({length:Math.min(100,Math.floor(W*H/5200))},()=>({x:Math.random(),y:Math.random()*.85,r:rand(.4,1.8),v:rand(.2,.9),alpha:rand(.16,.55)}));state.playerX=laneX(state.lane,playerY())}
   let audioBus=null,noiseCache=null;
+  const nativeMusic=location.protocol==='file:'?window.webkit?.messageHandlers?.gameMusic:null;
+  let nativeMusicStarted=false,nativeMusicLevel=-1;
+  // On web, prepare the bytes before the gesture; iOS prepares its shared player natively.
+  const menuMusicBytes=nativeMusic?null:fetch('carrier-strike/audio/music-action.mp3').then(response=>{
+    if(!response.ok)throw new Error('HTTP '+response.status);
+    return response.arrayBuffer();
+  }).catch(error=>{console.warn('Pulse Drift music unavailable:',error.message);return null});
   let menuMusicGain=null,menuMusicSource=null,menuMusicLoading=false,menuMusicFailed=false;
+  function menuMusicLevel(){return state.sound&&state.mode!=='paused'?(state.mode==='playing'?.17:.27):0}
   function syncMenuMusic(){
+    const level=menuMusicLevel();
+    if(nativeMusic){
+      // Native app lifecycle, not document visibility, controls interruption.
+      if(nativeMusicLevel!==level){nativeMusicLevel=level;nativeMusic.postMessage({action:'level',level})}
+      return;
+    }
     if(!audio||!menuMusicGain)return;
-    const level=state.sound&&!document.hidden&&state.mode!=='paused'?(state.mode==='playing'?.17:.27):0;
-    menuMusicGain.gain.setTargetAtTime(level,audio.currentTime,.12);
+    menuMusicGain.gain.setTargetAtTime(document.hidden?0:level,audio.currentTime,.12);
   }
   function startMenuMusic(){
+    if(nativeMusic){
+      if(!nativeMusicStarted){nativeMusicStarted=true;nativeMusicLevel=menuMusicLevel();nativeMusic.postMessage({action:'start',level:nativeMusicLevel})}
+      else syncMenuMusic();
+      return;
+    }
     if(!audio||!audioBus||menuMusicLoading||menuMusicSource||menuMusicFailed)return;
     menuMusicLoading=true;
     const context=audio;
-    fetch('carrier-strike/audio/music-action.mp3').then(response=>{
-      if(!response.ok)throw new Error('HTTP '+response.status);
-      return response.arrayBuffer();
-    }).then(bytes=>context.decodeAudioData(bytes)).then(buffer=>{
+    menuMusicBytes.then(bytes=>{
+      if(!bytes||!bytes.byteLength)throw new Error('Empty music asset');
+      return context.decodeAudioData(bytes);
+    }).then(buffer=>{
       if(audio!==context)return;
       menuMusicGain=context.createGain();
       menuMusicGain.gain.value=0;
@@ -840,6 +858,10 @@ if(!ob.hit&&prev<py && ob.y>=py){ob.hit=true;if(ob.lane===state.lane){if(ob.kind
   canvas.addEventListener('pointerup',e=>{if(state.mode!=='playing'||startX===null)return;let dx=e.clientX-startX;let dy=e.clientY-startY;if(Math.abs(dx)>25 && Math.abs(dx)>Math.abs(dy)*.65)move(dx>0?1:-1);else if(Math.abs(dx)<22&&Math.abs(dy)<22)move(e.clientX<W/2?-1:1);startX=null;startY=null});
   canvas.addEventListener('pointercancel',()=>{startX=null;startY=null});
   window.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight',' ','ArrowUp','a','A','d','D','Escape','p','P','Enter'].includes(e.key))e.preventDefault();if(state.mode==='playing'){if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A')move(-1);else if(e.key==='ArrowRight'||e.key==='d'||e.key==='D')move(1);else if(e.key===' '||e.key==='ArrowUp')phase();else if(e.key==='Escape'||e.key==='p'||e.key==='P')setMode('paused')}else if(state.mode==='paused'&&(e.key==='Escape'||e.key==='p'||e.key==='P'||e.key==='Enter'))setMode('playing');else if((state.mode==='menu'||state.mode==='over')&&e.key==='Enter')start()});
+  // Capture the first touch anywhere, including empty menu space.
+  document.addEventListener('pointerdown',()=>{if(state.sound)audioReady()}, {capture:true,once:true});
+  // iOS touch activation may be granted on pointerup/click; keep resume fallback.
+  document.addEventListener('pointerup',()=>{if(state.sound&&(!audio||audio.state!=='running'))audioReady()}, {capture:true});
   document.addEventListener('click',()=>{if(state.sound)audioReady()}, {capture:true});
   document.addEventListener('keydown',()=>{if(state.sound)audioReady()}, {capture:true});
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&state.mode==='playing')setMode('paused');syncMenuMusic()});window.addEventListener('resize',resize,{passive:true});
