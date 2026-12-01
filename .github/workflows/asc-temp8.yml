@@ -11,7 +11,7 @@ jobs:
     environment: ios-distribution
     timeout-minutes: 5
     steps:
-      - name: Query App Store Connect
+      - name: Set Build 7 export compliance
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
@@ -31,12 +31,14 @@ jobs:
           der = key.sign(si.encode(), ec.ECDSA(hashes.SHA256()))
           r, s = decode_dss_signature(der)
           token = si + "." + b64u(r.to_bytes(32, "big") + s.to_bytes(32, "big"))
-          def get(path):
-              req = urllib.request.Request("https://api.appstoreconnect.apple.com" + path, headers={"Authorization": "Bearer " + token})
-              with urllib.request.urlopen(req) as resp: return json.load(resp)
+          H = {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
+          def req(method, path, body=None):
+              q = urllib.request.Request("https://api.appstoreconnect.apple.com" + path, headers=H, method=method, data=json.dumps(body).encode() if body else None)
+              with urllib.request.urlopen(q) as resp: return json.load(resp)
           APP = "6838673515"
-          builds = get(f"/v1/apps/{APP}/builds?limit=5")
-          for b in builds["data"]:
-              a = b["attributes"]
-              print("BUILD", a.get("version"), a.get("processingState"), "nonExemptEncryption:", a.get("usesNonExemptEncryption"))
+          builds = req("GET", f"/v1/apps/{APP}/builds?limit=5")
+          b7 = [b for b in builds["data"] if b["attributes"].get("version") == "7"][0]
+          print("BEFORE:", b7["attributes"].get("processingState"), b7["attributes"].get("usesNonExemptEncryption"))
+          out = req("PATCH", f"/v1/builds/{b7['id']}", {"data": {"type": "builds", "id": b7["id"], "attributes": {"usesNonExemptEncryption": False}}})
+          print("AFTER:", out["data"]["attributes"].get("processingState"), out["data"]["attributes"].get("usesNonExemptEncryption"))
           PYEOF
