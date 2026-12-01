@@ -94,7 +94,16 @@
     /* Brand and lives remain readable across small iPhone screens. */
     #app .health-strip{top:calc(115px + env(safe-area-inset-top))}
     #app .special-warning{top:calc(158px + env(safe-area-inset-top))}
-  .menu-aircraft{height:clamp(84px,18vh,150px);margin:0 auto 5px;max-width:340px;border-radius:14px;overflow:hidden;border:1px solid #3a4f6d;box-shadow:0 9px 12px #0009}.menu-aircraft img{width:100%;height:100%;object-fit:cover;object-position:50% 38%;display:block}@media(max-height:680px){.menu-aircraft{height:75px}}</style>
+  .menu-aircraft{height:clamp(84px,18vh,150px);margin:0 auto 5px;max-width:340px;border-radius:14px;overflow:hidden;border:1px solid #3a4f6d;box-shadow:0 9px 12px #0009}.menu-aircraft img{width:100%;height:100%;object-fit:cover;object-position:50% 38%;display:block}@media(max-height:680px){.menu-aircraft{height:75px}}
+    /* Full-screen, silent menu video; keep the original menu as a fallback. */
+    #menu-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;z-index:0;pointer-events:none;opacity:0}
+    #start-screen.menu-video-ready{backdrop-filter:none;-webkit-backdrop-filter:none}
+    #start-screen.menu-video-ready #menu-bg{opacity:1}
+    #start-screen.menu-video-ready::before{content:"";position:absolute;inset:0;z-index:1;background:rgba(4,8,20,.28);pointer-events:none}
+    #start-screen .panel{z-index:2}
+    #start-screen.menu-video-ready .panel{background:linear-gradient(143deg,rgba(20,34,68,.68),rgba(10,13,38,.76) 60%,rgba(23,15,48,.72))}
+    #start-screen.menu-video-ready .menu-aircraft{display:none}
+  </style>
 </head>
 <body>
 <main id="app" data-mode="menu">
@@ -116,12 +125,36 @@
     <button id="right" class="move-btn" aria-label="Move right"><svg viewBox="0 0 24 24"><path d="m9.5 5 7 7-7 7"/></svg></button>
   </nav>
   <section id="start-screen" class="overlay" aria-label="Start screen">
+    <video id="menu-bg" src="menu-bg.mp4" autoplay muted loop playsinline preload="auto" aria-hidden="true" tabindex="-1" disablepictureinpicture disableremoteplayback></video>
     <div class="panel"><div class="kicker novaforce-kicker"><span class="novaforce-wordmark" aria-label="NovaForce Games"><span class="nf-symbol">✦</span> <span class="nf-name"><span class="nf-caps">N</span>ova<span class="nf-caps">F</span>orce <span class="nf-caps">G</span>ames</span></span><span class="novaforce-subline">PRESENTS · WARZONE V12</span></div><div class="menu-aircraft" aria-hidden="true"><img src="menu-f35c.jpg" alt="" width="1024" height="600" decoding="async"></div><h1>PULSE<span>DRIFT</span></h1><p class="lead">AUTO FIRE won't stop shielded drones or mines! Survive dense missile waves, dodge armored bombs that take 8–9 hits, and earn bonus lives.</p><div class="chips"><span class="chip">♥ 5 LIVES</span><span class="chip">🔫 AUTO FIRE</span><span class="chip">🛡 DODGE DRONES & MINES</span><span class="chip">↔ SWIPE TO AIM</span><span class="chip">✦ GRAB ENERGY</span><span class="chip">⚡ PHASE TO SURVIVE</span></div><button id="start" class="primary">LEVEL 1 · WARZONE ↗</button><button id="carrier-menu" class="secondary" style="display:block;width:100%;margin-top:8px"></button><div class="muted">A NovaForce Games title · Free to play · No account needed</div><div class="privacy-links"><a href="privacy.html">Privacy / Gizlilik</a> <button id="privacy-choice" hidden type="button" style="color:#9ffdf1;font-size:11px;background:transparent;border:0;text-decoration:underline">Privacy choices</button></div></div>
   </section>
   <section id="pause-screen" class="overlay hidden" aria-label="Pause screen"><div class="panel"><div class="kicker">STAY IN CONTROL</div><h2>PAUSED</h2><p class="lead">Your run is safe. Continue whenever you are ready.</p><div class="buttons"><button id="resume" class="primary">RESUME RUN ↗</button><button id="quit" class="secondary">BACK TO MENU</button></div></div></section>
   <section id="end-screen" class="overlay hidden" aria-label="Game over screen"><div class="panel"><div class="end-studio">✦ <strong>N</strong>ova<strong>F</strong>orce <strong>G</strong>ames</div><div class="kicker" id="end-kicker">SIGNAL LOST</div><h2>RUN COMPLETE</h2><p class="lead" id="end-message">Every run makes you faster. Go for a new best!</p><div class="result"><div class="cell"><small>YOUR SCORE</small><strong id="final-score">0</strong></div><div class="cell"><small>PERSONAL BEST</small><strong id="final-best">0</strong></div></div><div class="buttons"><button id="continue" class="continue-button" hidden>CONTINUE · +1 LIFE</button><button id="restart" class="primary">TRY AGAIN ↗</button><button id="carrier-end" class="secondary"></button><button id="share" class="secondary">SHARE THE GAME ↗</button></div></div></section>
 </main>
 <script>
+
+  // Keep the decorative video independent of all game and native audio.
+  const menuBgVideo=document.getElementById('menu-bg');
+  const menuBgScreen=document.getElementById('start-screen');
+  let menuBgPageActive=true;
+  menuBgVideo.muted=true;
+  function menuVideoShouldPlay(){
+    return menuBgPageActive&&!document.hidden&&document.getElementById('app').dataset.mode==='menu';
+  }
+  function syncMenuVideo(){
+    if(!menuVideoShouldPlay()){menuBgVideo.pause();return}
+    if(menuBgVideo.paused)menuBgVideo.play().catch(()=>{});
+  }
+  menuBgVideo.addEventListener('play',()=>{if(!menuVideoShouldPlay())menuBgVideo.pause()});
+  menuBgVideo.addEventListener('playing',()=>{
+    if(!menuVideoShouldPlay()){menuBgVideo.pause();return}
+    menuBgScreen.classList.add('menu-video-ready');
+  });
+  menuBgVideo.addEventListener('error',()=>menuBgScreen.classList.remove('menu-video-ready'));
+  document.addEventListener('visibilitychange',syncMenuVideo);
+  window.addEventListener('pagehide',()=>{menuBgPageActive=false;syncMenuVideo()});
+  window.addEventListener('pageshow',()=>{menuBgPageActive=true;syncMenuVideo()});
+  document.addEventListener('pointerdown',syncMenuVideo,{capture:true});
 const menuTR=(new URLSearchParams(location.search).get('lang')==='tr'||(new URLSearchParams(location.search).get('lang')!=='en'&&/^tr/i.test(navigator.language||'')));
 const menuText=(en,tr)=>menuTR?tr:en;
 const menuDictionary={"SCORE":"SKOR","BEST":"REKOR","5 LIVES":"5 CAN","⚠ DANGER":"⚠ TEHLİKE","AUTO FIRE ON · SWIPE TO AIM · PHASE TO SURVIVE":"OTOMATİK ATEŞ · NİŞAN İÇİN KAYDIR · FAZ İLE KORUN","PHASE":"FAZ","0% CHARGE":"%0 ENERJİ","PRESENTS · WARZONE V12":"SUNAR · WARZONE V12","AUTO FIRE won't stop shielded drones or mines! Survive dense missile waves, dodge armored bombs that take 8–9 hits, and earn bonus lives.":"Otomatik ateş kalkanlı dronları veya mayınları durduramaz! Füze dalgalarından ve 8–9 isabet gerektiren zırhlı bombalardan kaç, bonus can kazan.","♥ 5 LIVES":"♥ 5 CAN","🔫 AUTO FIRE":"🔫 OTOMATİK ATEŞ","🛡 DODGE DRONES & MINES":"🛡 DRON VE MAYINLARDAN KAÇ","↔ SWIPE TO AIM":"↔ NİŞAN İÇİN KAYDIR","✦ GRAB ENERGY":"✦ ENERJİ TOPLA","⚡ PHASE TO SURVIVE":"⚡ FAZ İLE KORUN","🚀 LEVEL 2 · CARRIER STRIKE ↗":"🚀 SEVİYE 2 · CARRIER STRIKE ↗","Privacy choices":"Gizlilik seçenekleri","STAY IN CONTROL":"KONTROL SENDE","PAUSED":"DURAKLATILDI","Your run is safe. Continue whenever you are ready.":"Oyunun duraklatıldı. Hazır olduğunda devam et.","RESUME RUN ↗":"DEVAM ET ↗","BACK TO MENU":"ANA MENÜ","SIGNAL LOST":"SİNYAL KAYBOLDU","RUN COMPLETE":"GÖREV TAMAMLANDI","Every run makes you faster. Go for a new best!":"Her oyun seni hızlandırır. Yeni bir rekor kır!","YOUR SCORE":"SKORUN","PERSONAL BEST":"EN YÜKSEK SKOR","CONTINUE · +1 LIFE":"DEVAM ET · +1 CAN","Web test: free continue, no advert shown.":"Web testi: ücretsiz devam, reklam gösterilmez.","TRY AGAIN ↗":"TEKRAR DENE ↗","SHARE THE GAME ↗":"OYUNU PAYLAŞ ↗","PHASE ACTIVE":"FAZ ETKİN","READY · TAP":"HAZIR · DOKUN","Level 2 unlocked — the carrier awaits, pilot.":"Seviye 2 açıldı — uçak gemisi seni bekliyor, pilot.","✦ NEW PERSONAL BEST":"✦ YENİ REKOR","Incredible run. You set a new personal best!":"Harika uçuş. Yeni bir rekor kırdın!","Every run makes you sharper. One more try?":"Her uçuşta gelişiyorsun. Bir kez daha?","🏆 LEVEL 2 UNLOCKED! You reached 15,000 — Carrier Strike awaits.":"🏆 SEVİYE 2 AÇILDI! 15.000 puana ulaştın — Carrier Strike seni bekliyor.","WATCH REWARDED AD · +1 LIFE":"ÖDÜLLÜ REKLAM İZLE · +1 CAN","FREE TEST CONTINUE · +1 LIFE":"ÜCRETSİZ TEST DEVAMI · +1 CAN","Reward only after completing an ad. Uses Google test ads during development.":"Ödül reklam tamamlanınca verilir. Geliştirmede Google test reklamları kullanılır.","Web test only: no advert is shown or revenue earned.":"Yalnız web testi: reklam gösterilmez, gelir elde edilmez.","RETRY REWARDED AD · +1 LIFE":"ÖDÜLLÜ REKLAMI TEKRAR DENE · +1 CAN","No test ad available. You can still restart for free.":"Test reklamı mevcut değil. Ücretsiz yeniden başlayabilirsin.","LOADING REWARDED AD…":"ÖDÜLLÜ REKLAM YÜKLENİYOR…","+1 BONUS LIFE ♥":"+1 BONUS CAN ♥","+1 LIFE · SECOND CHANCE":"+1 CAN · İKİNCİ ŞANS","PHASE ENGAGED":"FAZ ETKİN","HEAVY BOMB +300":"AĞIR BOMBA +300","DIRECT HIT! +100":"TAM İSABET! +100","PHASE READY!":"FAZ HAZIR!","SOUND ON":"SES AÇIK","SOUND OFF":"SES KAPALI","LINK COPIED ✓":"BAĞLANTI KOPYALANDI ✓","SHARE AFTER PUBLISHING":"YAYINDAN SONRA PAYLAŞ","Mute sound":"Sesi kapat","Unmute sound":"Sesi aç","Toggle sound":"Sesi aç/kapat","Pause game":"Oyunu duraklat","Pause":"Duraklat","Move left":"Sola git","Move right":"Sağa git","Game controls":"Oyun kontrolleri","Start screen":"Başlangıç ekranı","Pause screen":"Duraklatma ekranı","Game over screen":"Oyun sonu ekranı","Activate phase when charge is full":"Enerji dolduğunda fazı etkinleştir","Stealth jet dodging enemy missiles over a battlefield":"Savaş alanında düşman füzelerinden kaçan jet","Can you beat my score in NovaForce Games: PULSE DRIFT? ⚡":"NovaForce Games: PULSE DRIFT skorumu geçebilir misin? ⚡"};
@@ -147,7 +180,7 @@ document.documentElement.lang=menuTR?'tr':'en';if(menuTR){const walker=document.
   function trackScale(y){let t=clamp((y-H*.19)/(H*.85),0,1);return .22+.78*Math.pow(t,1.04)}
   function laneX(lane,y){return W/2+((lane+.5)/3-.5)*Math.min(W*.74,470)*trackScale(y)}
   function playerY(){return H*.765}
-  const carrierTR=menuTR;function refreshCarrier(){let unlocked=state.best>=15000;for(let id of ['carrier-menu','carrier-end']){let b=$(id);b.disabled=!unlocked;b.textContent=unlocked?menuText('LEVEL 2 · CARRIER STRIKE ↗','SEVİYE 2 · CARRIER STRIKE ↗'):(carrierTR?'🔒 LEVEL 2 · 15.000 PUAN':'🔒 LEVEL 2 · 15,000 POINTS');b.onclick=()=>{if(state.best>=15000)location.href='carrier-strike/realistic.html?from=pulsedrift&score='+Math.floor(state.best)}}}function setMode(mode){refreshCarrier();state.mode=mode;app.dataset.mode=mode;$('start-screen').classList.toggle('hidden',mode!=='menu');$('pause-screen').classList.toggle('hidden',mode!=='paused');$('end-screen').classList.toggle('hidden',mode!=='over');$('pause').disabled=mode!=='playing';$('pause').style.opacity=mode==='playing'?'1':'.4';if(mode==='playing')startEngine();else stopEngine();syncMenuMusic()}
+  const carrierTR=menuTR;function refreshCarrier(){let unlocked=state.best>=15000;for(let id of ['carrier-menu','carrier-end']){let b=$(id);b.disabled=!unlocked;b.textContent=unlocked?menuText('LEVEL 2 · CARRIER STRIKE ↗','SEVİYE 2 · CARRIER STRIKE ↗'):(carrierTR?'🔒 LEVEL 2 · 15.000 PUAN':'🔒 LEVEL 2 · 15,000 POINTS');b.onclick=()=>{if(state.best>=15000)location.href='carrier-strike/realistic.html?from=pulsedrift&score='+Math.floor(state.best)}}}function setMode(mode){refreshCarrier();state.mode=mode;app.dataset.mode=mode;$('start-screen').classList.toggle('hidden',mode!=='menu');$('pause-screen').classList.toggle('hidden',mode!=='paused');$('end-screen').classList.toggle('hidden',mode!=='over');$('pause').disabled=mode!=='playing';$('pause').style.opacity=mode==='playing'?'1':'.4';if(mode==='playing')startEngine();else stopEngine();syncMenuMusic();syncMenuVideo()}
   function resize(){const oldW=W; W=window.innerWidth;H=window.innerHeight;DPR=Math.min(window.devicePixelRatio||1,2);canvas.width=Math.floor(W*DPR);canvas.height=Math.floor(H*DPR);canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(DPR,0,0,DPR,0,0);if(!state.stars.length||Math.abs(oldW-W)>90)state.stars=Array.from({length:Math.min(100,Math.floor(W*H/5200))},()=>({x:Math.random(),y:Math.random()*.85,r:rand(.4,1.8),v:rand(.2,.9),alpha:rand(.16,.55)}));state.playerX=laneX(state.lane,playerY())}
   let audioBus=null,noiseCache=null;
   const nativeMusic=location.protocol==='file:'?window.webkit?.messageHandlers?.gameMusic:null;

@@ -14,7 +14,8 @@ final class ViewController: UIViewController, WKNavigationDelegate {
 
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
-        config.mediaTypesRequiringUserActionForPlayback = .all
+        // Allow the muted menu video to autoplay; retain the audio gesture requirement.
+        config.mediaTypesRequiringUserActionForPlayback = .audio
         if let entry = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "Game") {
             let controller = config.userContentController
             controller.add(GameMusicHandler(gameDirectory: entry.deletingLastPathComponent()), name: "gameMusic")
