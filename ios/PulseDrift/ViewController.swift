@@ -16,9 +16,9 @@ final class ViewController: UIViewController, WKNavigationDelegate {
         config.mediaTypesRequiringUserActionForPlayback = .all
         if let entry = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "Game") {
             let controller = config.userContentController
-            controller.addScriptMessageHandler(BundledRadioHandler(gameDirectory: entry.deletingLastPathComponent()),
-                                               contentWorld: .page, name: "bundledRadio")
-            controller.addUserScript(WKUserScript(source: BundledRadioHandler.script,
+            controller.addScriptMessageHandler(BundledAudioHandler(gameDirectory: entry.deletingLastPathComponent()),
+                                               contentWorld: .page, name: "bundledAudio")
+            controller.addUserScript(WKUserScript(source: BundledAudioHandler.script,
                                                   injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }
         // No real iOS rewarded-ad SDK is bundled yet. Do not inject the Android-style
@@ -70,14 +70,16 @@ final class ViewController: UIViewController, WKNavigationDelegate {
 }
 
 // WKWebView's file:// fetch can reject local media even when the Web Audio
-// context is running. Supply only the bundled pilot/tower MP3 bytes, keeping
+// context is running. Supply only approved bundled MP3 bytes, keeping
 // decoding, filtering, mixing, and playback in the existing Web Audio graph.
-private final class BundledRadioHandler: NSObject, WKScriptMessageHandlerWithReply {
+private final class BundledAudioHandler: NSObject, WKScriptMessageHandlerWithReply {
     private let page: URL
+    private let menuPage: URL
     private let audioDirectory: URL
 
     init(gameDirectory: URL) {
         let carrier = gameDirectory.appendingPathComponent("carrier-strike", isDirectory: true)
+        menuPage = gameDirectory.appendingPathComponent("index.html").standardizedFileURL.resolvingSymlinksInPath()
         page = carrier.appendingPathComponent("realistic.html").standardizedFileURL.resolvingSymlinksInPath()
         audioDirectory = carrier.appendingPathComponent("audio", isDirectory: true).standardizedFileURL.resolvingSymlinksInPath()
         super.init()
@@ -88,15 +90,19 @@ private final class BundledRadioHandler: NSObject, WKScriptMessageHandlerWithRep
                                replyHandler: @escaping (Any?, String?) -> Void) {
         guard message.frameInfo.isMainFrame,
               let origin = message.frameInfo.request.url, origin.isFileURL,
-              origin.standardizedFileURL.resolvingSymlinksInPath() == page,
               let name = message.body as? String,
-              name.range(of: #"^(pilot|tower)-[a-z0-9-]+\.mp3$"#, options: .regularExpression) != nil else {
-            replyHandler(nil, "Invalid bundled radio request")
+              name.range(of: #"^(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+\.mp3$"#, options: .regularExpression) != nil else {
+            replyHandler(nil, "Invalid bundled audio request")
+            return
+        }
+        let resolvedOrigin = origin.standardizedFileURL.resolvingSymlinksInPath()
+        guard resolvedOrigin == page || (resolvedOrigin == menuPage && name == "music-action.mp3") else {
+            replyHandler(nil, "Invalid bundled audio origin")
             return
         }
         let file = audioDirectory.appendingPathComponent(name).standardizedFileURL.resolvingSymlinksInPath()
-        guard file.deletingLastPathComponent() == audioDirectory else {
-            replyHandler(nil, "Invalid bundled radio path")
+        guard file.path.hasPrefix(audioDirectory.path + "/"), file.pathExtension.lowercased() == "mp3" else {
+            replyHandler(nil, "Invalid bundled audio path")
             return
         }
         DispatchQueue.global(qos: .userInitiated).async {
@@ -105,28 +111,40 @@ private final class BundledRadioHandler: NSObject, WKScriptMessageHandlerWithRep
                 let encoded = data.base64EncodedString()
                 DispatchQueue.main.async { replyHandler(encoded, nil) }
             } catch {
-                DispatchQueue.main.async { replyHandler(nil, "Bundled radio read failed: \(name)") }
+                DispatchQueue.main.async { replyHandler(nil, "Bundled audio read failed: \(name)") }
             }
         }
     }
 
     static let script = #"""
     (() => {
-        if (location.protocol !== 'file:' || !location.pathname.endsWith('/carrier-strike/realistic.html')) return;
-        const bridge = window.webkit?.messageHandlers?.bundledRadio;
+        if (location.protocol !== 'file:') return;
+        const carrier = location.pathname.endsWith('/carrier-strike/realistic.html');
+        const menu = location.pathname.endsWith('/Game/index.html');
+        if (!carrier && !menu) return;
+        const bridge = window.webkit?.messageHandlers?.bundledAudio;
         if (!bridge) return;
         const originalFetch = window.fetch.bind(window);
+        const prefix = new URL(carrier ? 'audio/' : 'carrier-strike/audio/', location.href).href;
+        const valid = /^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.mp3$/;
         window.fetch = async (input, init) => {
-            const match = typeof input === 'string' && init == null && /^audio\/((?:pilot|tower)-[a-z0-9-]+\.mp3)$/.exec(input);
-            if (!match) return originalFetch(input, init);
+            let name = '';
+            if (init == null && (typeof input === 'string' || input instanceof URL)) {
+                const raw = String(input);
+                const relative = carrier ? 'audio/' : 'carrier-strike/audio/';
+                if (raw.startsWith(relative)) name = raw.slice(relative.length);
+                else if (raw.startsWith(prefix)) name = raw.slice(prefix.length);
+            }
+            if (!valid.test(name) || (menu && !carrier && name !== 'music-action.mp3')) return originalFetch(input, init);
             try {
-                const encoded = await bridge.postMessage(match[1]);
-                const bytes = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
-                if (!bytes.length) throw new Error('Empty bundled radio clip');
-                console.debug('[radio] Bundle read:', match[1], bytes.length);
+                const encoded = await bridge.postMessage(name);
+                const binary = atob(encoded), bytes = new Uint8Array(binary.length);
+                for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+                if (!bytes.length) throw new Error('Empty bundled audio');
+                console.debug('[audio] Bundle read:', name, bytes.length);
                 return new Response(bytes, {headers: {'Content-Type': 'audio/mpeg'}});
             } catch (error) {
-                console.warn('[radio] Bundle read failed:', match[1], error);
+                console.warn('[audio] Bundle read failed:', name, error);
                 return originalFetch(input, init);
             }
         };
