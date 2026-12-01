@@ -158,7 +158,7 @@ document.documentElement.lang=menuTR?'tr':'en';if(menuTR){const walker=document.
     return response.arrayBuffer();
   }).catch(error=>{console.warn('Pulse Drift music unavailable:',error.message);return null});
   let menuMusicGain=null,menuMusicSource=null,menuMusicLoading=false,menuMusicFailed=false;
-  function menuMusicLevel(){return state.sound&&state.mode!=='paused'?(state.mode==='playing'?.17:.27):0}
+  function menuMusicLevel(){return state.sound&&state.mode!=='paused'?(state.mode==='playing'?.17:.34*.65):0}
   function syncMenuMusic(){
     const level=menuMusicLevel();
     if(nativeMusic){
@@ -171,7 +171,7 @@ document.documentElement.lang=menuTR?'tr':'en';if(menuTR){const walker=document.
   }
   function startMenuMusic(){
     if(nativeMusic){
-      if(!nativeMusicStarted){nativeMusicStarted=true;nativeMusicLevel=menuMusicLevel();nativeMusic.postMessage({action:'start',level:nativeMusicLevel})}
+      if(!nativeMusicStarted){nativeMusicStarted=true;nativeMusicLevel=menuMusicLevel();nativeMusic.postMessage({action:'start',level:nativeMusicLevel});console.info('Pulse Drift menu music start:',nativeMusicLevel)}
       else syncMenuMusic();
       return;
     }
@@ -200,6 +200,7 @@ document.documentElement.lang=menuTR?'tr':'en';if(menuTR){const walker=document.
   }
   function audioReady(){
     if(!state.sound)return false;
+    if(nativeMusic)startMenuMusic(); // Independent of Web Audio initialization.
     try{
       audio=audio||new(window.AudioContext||window.webkitAudioContext)();
       if(audio.state==='suspended')audio.resume().catch(()=>{});
@@ -859,9 +860,9 @@ if(!ob.hit&&prev<py && ob.y>=py){ob.hit=true;if(ob.lane===state.lane){if(ob.kind
   canvas.addEventListener('pointercancel',()=>{startX=null;startY=null});
   window.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight',' ','ArrowUp','a','A','d','D','Escape','p','P','Enter'].includes(e.key))e.preventDefault();if(state.mode==='playing'){if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A')move(-1);else if(e.key==='ArrowRight'||e.key==='d'||e.key==='D')move(1);else if(e.key===' '||e.key==='ArrowUp')phase();else if(e.key==='Escape'||e.key==='p'||e.key==='P')setMode('paused')}else if(state.mode==='paused'&&(e.key==='Escape'||e.key==='p'||e.key==='P'||e.key==='Enter'))setMode('playing');else if((state.mode==='menu'||state.mode==='over')&&e.key==='Enter')start()});
   // Capture the first touch anywhere, including empty menu space.
-  document.addEventListener('pointerdown',()=>{if(state.sound)audioReady()}, {capture:true,once:true});
+  document.addEventListener('pointerdown',()=>{if(state.sound){if(nativeMusic)startMenuMusic();audioReady()}}, {capture:true,once:true});
   // iOS touch activation may be granted on pointerup/click; keep resume fallback.
-  document.addEventListener('pointerup',()=>{if(state.sound&&(!audio||audio.state!=='running'))audioReady()}, {capture:true});
+  document.addEventListener('pointerup',()=>{if(state.sound){if(nativeMusic&&state.mode==='menu')nativeMusic.postMessage({action:'start',level:menuMusicLevel()});if(!audio||audio.state!=='running')audioReady()}}, {capture:true});
   document.addEventListener('click',()=>{if(state.sound)audioReady()}, {capture:true});
   document.addEventListener('keydown',()=>{if(state.sound)audioReady()}, {capture:true});
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&state.mode==='playing')setMode('paused');syncMenuMusic()});window.addEventListener('resize',resize,{passive:true});
