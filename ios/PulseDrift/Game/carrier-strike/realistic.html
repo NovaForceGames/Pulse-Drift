@@ -32513,6 +32513,7 @@ var init_OutputPass = __esm({
           if (!audio) return;
           let t = audio.currentTime;
           AM._v = v2;
+          AM._weaponGain = undefined;
           if (v2 === 1) {
             AM.engLP.frequency.setTargetAtTime(1100, t, 0.15);
             AM.env.gain.setTargetAtTime(0.3, t, 0.2);
