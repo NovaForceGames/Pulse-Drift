@@ -32508,6 +32508,7 @@ var init_OutputPass = __esm({
           return;
         }
         audio = new AC();
+        warmCombatNoise();
         master = audio.createGain();
         master.gain.value = 0;
         master.connect(audio.destination);
@@ -32617,9 +32618,8 @@ var init_OutputPass = __esm({
       });
     }, radioBurst = function() {
       if (!audio || !soundOn) return;
-      let t = audio.currentTime, n = audio.createBufferSource(), buf = audio.createBuffer(1, Math.floor(audio.sampleRate * 0.13), audio.sampleRate), d = buf.getChannelData(0);
-      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / d.length);
-      n.buffer = buf;
+      let t = audio.currentTime, n = audio.createBufferSource();
+      n.buffer = combatNoise("radioBurst", 0.13, x => Math.sin(Math.PI * x));
       let f = audio.createBiquadFilter(), g = audio.createGain();
       f.type = "bandpass";
       f.frequency.value = 2100;
@@ -32769,10 +32769,8 @@ var init_OutputPass = __esm({
           let tw = url.indexOf("tower-") >= 0;
           if (radioLP) radioLP.frequency.value = tw ? 2400 : 2500;
           clipSrc.playbackRate.value = tw ? 0.94 : 1;
-          let nb = audio.createBuffer(1, Math.floor(audio.sampleRate * (buf.duration + 1)), audio.sampleRate), nd = nb.getChannelData(0);
-          for (let i = 0; i < nd.length; i++) nd[i] = (Math.random() * 2 - 1) * 0.5;
           clipBed = audio.createBufferSource();
-          clipBed.buffer = nb;
+          clipBed.buffer = combatNoise("radioNoise", 1, () => 0.5);
           clipBed.loop = true;
           let bf = audio.createBiquadFilter();
           bf.type = "bandpass";
@@ -32791,10 +32789,8 @@ var init_OutputPass = __esm({
           clipSrc.start();
           clipBed.start();
           try {
-            let qb = audio.createBuffer(1, Math.floor(audio.sampleRate * 0.06), audio.sampleRate), qd = qb.getChannelData(0);
-            for (let i = 0; i < qd.length; i++) qd[i] = (Math.random() * 2 - 1) * (1 - i / qd.length);
             let qs = audio.createBufferSource();
-            qs.buffer = qb;
+            qs.buffer = combatNoise("radioClick", 0.06, x => 1 - x);
             let qf = audio.createBiquadFilter();
             qf.type = "bandpass";
             qf.frequency.value = 1e3;
@@ -33164,6 +33160,8 @@ var init_OutputPass = __esm({
         if (sh.life <= 0 || sh.m.position.y < 1) {
           burst(sh.m.position.clone());
           scene.remove(sh.m);
+          sh.m.geometry.dispose();
+          sh.m.material.dispose();
           shells.splice(i, 1);
         }
       }
@@ -33218,6 +33216,23 @@ var init_OutputPass = __esm({
         o.stop(audio.currentTime + dur);
       } catch (e) {
       }
+    }, combatNoise = function(key, duration, envelope) {
+      if (combatNoiseCache[key]) return combatNoiseCache[key];
+      const len = Math.max(1, Math.floor(audio.sampleRate * duration));
+      const buffer = audio.createBuffer(1, len, audio.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * envelope(i / len);
+      return combatNoiseCache[key] = buffer;
+    }, warmCombatNoise = function() {
+      combatNoise("launch", 0.8, x => Math.sin(Math.PI * x));
+      combatNoise("gun", 0.14, x => Math.exp(-x * 7));
+      combatNoise("distantBoom", 1.1, x => Math.exp(-x * 3.2));
+      combatNoise("distantGun", 0.06, x => Math.exp(-x * 5));
+      combatNoise("blast", 0.65, x => Math.exp(-x * 6));
+      combatNoise("shot", 0.12, x => Math.exp(-x * 6));
+      combatNoise("radioBurst", 0.13, x => Math.sin(Math.PI * x));
+      combatNoise("radioNoise", 1, () => 0.5);
+      combatNoise("radioClick", 0.06, x => 1 - x);
     }, launchSound = function() {
       if (!audio || !soundOn) return;
       let t = audio.currentTime;
@@ -33231,9 +33246,8 @@ var init_OutputPass = __esm({
       og.connect(AM ? AM.weapon : master);
       o.start(t);
       o.stop(t + 0.26);
-      let n = audio.createBufferSource(), len = Math.floor(audio.sampleRate * 0.8), b = audio.createBuffer(1, len, audio.sampleRate), d = b.getChannelData(0);
-      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / len);
-      n.buffer = b;
+      let n = audio.createBufferSource();
+      n.buffer = combatNoise("launch", 0.8, x => Math.sin(Math.PI * x));
       let f = audio.createBiquadFilter();
       f.type = "bandpass";
       f.Q.value = 1.1;
@@ -33247,11 +33261,10 @@ var init_OutputPass = __esm({
       g.connect(AM ? AM.weapon : master);
       n.start(t);
     }, gunSound = function() {
-      if (!audio || !soundOn || recoveryAudio()) return;
+      if (!audio || !soundOn || (recoveryAudio() && !returnCombat())) return;
       let t = audio.currentTime;
-      let n = audio.createBufferSource(), len = Math.floor(audio.sampleRate * 0.14), b = audio.createBuffer(1, len, audio.sampleRate), d = b.getChannelData(0);
-      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / len * 7);
-      n.buffer = b;
+      let n = audio.createBufferSource();
+      n.buffer = combatNoise("gun", 0.14, x => Math.exp(-x * 7));
       let f = audio.createBiquadFilter();
       f.type = "lowpass";
       f.frequency.value = 1100;
@@ -33272,7 +33285,7 @@ var init_OutputPass = __esm({
       o.start(t);
       o.stop(t + 0.11);
     }, distBoom = function(g) {
-      if (!audio || !soundOn || recoveryAudio()) return;
+      if (!audio || !soundOn || (recoveryAudio() && !returnCombat())) return;
       let t = audio.currentTime;
       let o = audio.createOscillator(), og = audio.createGain();
       o.type = "sine";
@@ -33284,9 +33297,8 @@ var init_OutputPass = __esm({
       og.connect(AM ? AM.env : master);
       o.start(t);
       o.stop(t + 1.15);
-      let n = audio.createBufferSource(), len = Math.floor(audio.sampleRate * 1.1), b = audio.createBuffer(1, len, audio.sampleRate), d = b.getChannelData(0);
-      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / len * 3.2);
-      n.buffer = b;
+      let n = audio.createBufferSource();
+      n.buffer = combatNoise("distantBoom", 1.1, x => Math.exp(-x * 3.2));
       let f = audio.createBiquadFilter();
       f.type = "lowpass";
       f.frequency.value = 220;
@@ -33297,14 +33309,13 @@ var init_OutputPass = __esm({
       ng.connect(AM ? AM.env : master);
       n.start(t);
     }, distGuns = function(g) {
-      if (!audio || !soundOn || recoveryAudio()) return;
+      if (!audio || !soundOn || (recoveryAudio() && !returnCombat())) return;
       let t = audio.currentTime;
       let shots = 4 + Math.floor(Math.random() * 6);
       for (let i = 0; i < shots; i++) {
         let st = t + Math.random() * 0.5;
-        let n = audio.createBufferSource(), len = Math.floor(audio.sampleRate * 0.06), b = audio.createBuffer(1, len, audio.sampleRate), d = b.getChannelData(0);
-        for (let j = 0; j < len; j++) d[j] = (Math.random() * 2 - 1) * Math.exp(-j / len * 5);
-        n.buffer = b;
+        let n = audio.createBufferSource();
+        n.buffer = combatNoise("distantGun", 0.06, x => Math.exp(-x * 5));
         let f = audio.createBiquadFilter();
         f.type = "bandpass";
         f.frequency.value = 900 + Math.random() * 700;
@@ -33417,10 +33428,9 @@ var init_OutputPass = __esm({
     }, recoveryAudio = function() {
       return ["return", "approach", "rollout", "landed"].includes(phase);
     }, fxSound = function(blast) {
-      if (!audio || !soundOn || recoveryAudio()) return;
-      let n = audio.createBufferSource(), len = Math.floor(audio.sampleRate * (blast ? 0.65 : 0.12)), b = audio.createBuffer(1, len, audio.sampleRate), d = b.getChannelData(0);
-      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / len * 6);
-      n.buffer = b;
+      if (!audio || !soundOn || (recoveryAudio() && !returnCombat())) return;
+      let n = audio.createBufferSource();
+      n.buffer = combatNoise(blast ? "blast" : "shot", blast ? 0.65 : 0.12, x => Math.exp(-x * 6));
       let f = audio.createBiquadFilter(), g = audio.createGain();
       f.type = "lowpass";
       f.frequency.value = blast ? 450 : 1800;
@@ -33581,7 +33591,13 @@ var init_OutputPass = __esm({
         b.life -= dt;
         if (b.life <= 0) {
           scene.remove(b.m);
-          if (b.trail) scene.remove(b.trail);
+          b.m.geometry.dispose();
+          b.m.material.dispose();
+          if (b.trail) {
+            scene.remove(b.trail);
+            b.trail.geometry.dispose();
+            b.trail.material.dispose();
+          }
           bullets.splice(i, 1);
           if (b.enemy && launched && jet.position.distanceTo(b.dest) < 22) {
             hp = Math.max(0, hp - 15 - sortieTier * 2);
@@ -34343,7 +34359,13 @@ var init_OutputPass = __esm({
       }
       for (let c of crew) c.arm.rotation.x = -0.5 + Math.sin(now2 * 5e-3 + c.k * 2) * 0.55;
       if (AM && AM._v !== view) AM.setView(view);
-      if (AM && audio) AM.weapon.gain.setTargetAtTime(recoveryAudio() ? 0 : phase === "crashed" ? 1 : view === 1 ? 0.85 : 1, audio.currentTime, 0.035);
+      if (AM && audio) {
+        const weaponGain = recoveryAudio() && !returnCombat() ? 0 : phase === "crashed" ? 1 : view === 1 ? 0.85 : 1;
+        if (AM._weaponGain !== weaponGain) {
+          AM._weaponGain = weaponGain;
+          AM.weapon.gain.setTargetAtTime(weaponGain, audio.currentTime, 0.035);
+        }
+      }
       alignBeam.visible = phase === "return" || phase === "approach";
       wDiv = sector === 4 ? 6 : advancedGraphics && fpsShow >= 45 ? 2 : fpsShow > 0 && fpsShow < 30 ? 6 : 3;
       if (audio && engRecGain) {
@@ -35148,6 +35170,7 @@ var init_OutputPass = __esm({
     const sirenBuffers = { alarm: null, burst: null };
     let sirenLoadStarted = false, sirenAlarmSource = null, sirenAlarmGain = null, sirenAlarmLevel = 0, sirenAlarmQuietAt = null;
     let sirenBurstSource = null, sirenThreatAt = -Infinity, sirenBurstPendingAt = -Infinity, sirenBurstNextAt = -Infinity;
+    const combatNoiseCache = Object.create(null);
     let audio = null, master, engineGain, windGain, engineFilter, windFilter, tone, toneGain, soundOn = false;
     let musicOn = false, bootTried = false, musicGain = null, intGain = null, drumGain = null, bassGain = null, leadGain = null, actGain = null, actBuf = null, mStep = 0, mNext = 0, padOsc = [], padGain = null, musicEnabled = true, mSection = "deck", mBpm = 100, mBpmT = 100;
     const CHORDS = [[73.42, 146.83, 174.61, 220], [58.27, 116.54, 146.83, 174.61], [87.31, 174.61, 220, 261.63], [65.41, 130.81, 164.81, 196]];
