@@ -32358,135 +32358,33 @@ var init_OutputPass = __esm({
     }, startMusic = function() {
       if (musicOn || !audio) return;
       musicOn = true;
-      musicGain = audio.createGain();
+      const context = audio;
+      musicGain = context.createGain();
       musicGain.gain.value = musicEnabled ? 0.34 : 0;
       musicGain.connect(AM ? AM.music : master);
-      intGain = audio.createGain();
-      intGain.gain.value = 0.1;
-      intGain.connect(musicGain);
-      drumGain = audio.createGain();
-      drumGain.gain.value = 0.25;
-      drumGain.connect(musicGain);
-      bassGain = audio.createGain();
-      bassGain.gain.value = 0.3;
-      bassGain.connect(musicGain);
-      leadGain = audio.createGain();
-      leadGain.gain.value = 0;
-      leadGain.connect(musicGain);
-      actGain = audio.createGain();
-      actGain.gain.value = 0;
-      actGain.connect(musicGain);
-      fetch("audio/music-action.mp3").then((r) => r.arrayBuffer()).then((ab) => audio.decodeAudioData(ab)).then((buf) => {
+      fetch("audio/music-action.mp3").then(response => {
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        return response.arrayBuffer();
+      }).then(bytes => context.decodeAudioData(bytes)).then(buf => {
+        if (audio !== context || !musicOn) return;
         actBuf = buf;
-        if (actGain && musicOn) {
-          let src = audio.createBufferSource();
-          src.buffer = buf;
-          src.loop = true;
-          src.connect(actGain);
-          src.start();
-        }
-      }).catch(() => {
-      });
-      padGain = audio.createGain();
-      padGain.gain.value = 0.05;
-      let pf = audio.createBiquadFilter();
-      pf.type = "lowpass";
-      pf.frequency.value = 850;
-      padGain.connect(pf);
-      pf.connect(musicGain);
-      for (let i = 0; i < 3; i++) {
-        let o = audio.createOscillator();
-        o.type = "sawtooth";
-        o.frequency.value = CHORDS[0][i + 1];
-        o.detune.value = (i - 1) * 7;
-        o.connect(padGain);
-        o.start();
-        padOsc.push(o);
-      }
-      mStep = 0;
-      mNext = audio.currentTime + 0.08;
-      setInterval(schedMusic, 40);
-    }, schedMusic = function() {
-      if (!musicOn || !audio) return;
-      if (mNext < audio.currentTime - 0.2) mNext = audio.currentTime + 0.05;
-      mBpm += (mBpmT - mBpm) * 0.04;
-      let spb = 60 / mBpm / 4;
-      while (mNext < audio.currentTime + 0.15) {
-        schedStep(mStep, mNext);
-        mStep = (mStep + 1) % 64;
-        mNext += spb;
-      }
-    }, schedStep = function(st, t) {
-      let bar = st >> 4, s16 = st % 16, ch = CHORDS[bar], root = ch[0], appr = mSection === "approach";
-      if (s16 === 0) for (let i = 0; i < 3; i++) padOsc[i].frequency.setTargetAtTime(ch[i + 1], t, 0.4);
-      if (appr) {
-        if (s16 === 0) {
-          mTone(120, t, 0.16, "sine", 0.9, drumGain, 42);
-          mTone(95, t, 0.3, "sine", 0.5, drumGain, 40);
-        }
-        if (s16 === 8) mTone(120, t, 0.14, "sine", 0.6, drumGain, 42);
-      } else {
-        if (s16 % 4 === 0) mTone(120, t, 0.16, "sine", 0.95, drumGain, 42);
-        if (s16 === 0) mTone(95, t, 0.5, "sine", 0.85, drumGain, 36);
-        if (s16 === 12 && (mSection === "intro-run" || mSection === "intro-close")) mTone(165, t, 0.22, "sine", 0.5, drumGain, 70);
-        if (s16 === 14 && (mSection === "intro-run" || mSection === "intro-close")) mTone(135, t, 0.22, "sine", 0.5, drumGain, 60);
-        if (s16 === 4 || s16 === 12) mNoise(t, 0.12, 0.5, drumGain, false);
-        if (mSection === "combat" && s16 === 14) mNoise(t, 0.1, 0.35, drumGain, false);
-      }
-      if (s16 % 2 === 2) mNoise(t, 0.04, 0.22, drumGain, true);
-      if (mSection === "combat" && s16 % 2 === 1) mNoise(t, 0.03, 0.08, drumGain, true);
-      if (appr) {
-        if (s16 === 0 || s16 === 8) mTone(root, t, 0.4, "sawtooth", 0.4, bassGain);
-      } else {
-        if (s16 % 2 === 0) mTone(root * (s16 === 14 ? 2 : 1), t, 0.13, "sawtooth", 0.5, bassGain);
-        if (s16 % 4 === 0) mTone(root / 2, t, 0.3, "sine", 0.5, bassGain);
-        if ((mSection === "combat" || mSection === "takeoff") && s16 % 4 === 3) mTone(root, t, 0.08, "sawtooth", 0.28, bassGain);
-      }
-      mTone(root * 4 * [1, 1.5, 2, 3][s16 % 4], t, 0.09, "square", 0.16, intGain);
-      if ((mSection === "combat" || mSection === "takeoff" || mSection === "combat-near") && s16 % 2 === 0) mTone(ch[1 + (s16 >> 1) % 3] * 2, t, 0.11, "sawtooth", 0.1, leadGain);
-      if ((mSection === "combat" || mSection === "takeoff") && s16 % 4 === 0) mTone(root * 4 * [1, 1.5, 1.189, 1.5][s16 >> 2], t, 0.24, "sawtooth", 0.13, leadGain);
+        const src = context.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+        src.connect(musicGain);
+        src.start();
+        console.info("Carrier Strike music ready:", buf.duration);
+      }).catch(error => console.warn("Carrier Strike music unavailable:", error.message));
+      // No synthesized percussion or repeating fallback soundtrack.
     }, musicDirector = function(now2) {
-      if (!musicOn || !audio) return;
-      if (audio.state === "suspended") audio.resume().catch(() => {
-      });
-      let sec;
-      if (!introDone && introT >= 0) {
-        let t = (now2 - introT) / 1e3;
-        sec = t < 12.5 ? "intro-run" : "intro-close";
-      } else if (phase === "roll") sec = "takeoff";
-      else if (phase === "approach") sec = "approach";
-      else if (phase === "return") sec = "return";
-      else if (phase === "landed") sec = "landed";
-      else if (phase === "crashed") sec = "crashed";
-      else if (phase === "flight" && sector === 4) sec = "combat";
-      else if (phase === "flight" && sector === 3) sec = "combat-near";
-      else if (phase === "flight") sec = "cruise";
-      else sec = "deck";
-      if (sec !== mSection) {
-        if (sec === "intro-close") mRiser();
-        if (sec === "takeoff") mHit();
-        mSection = sec;
-        let v = MSECT[sec];
-        mBpmT = v[0];
-        let tc = audio.currentTime;
-        drumGain.gain.setTargetAtTime(v[1], tc, 0.5);
-        bassGain.gain.setTargetAtTime(v[2], tc, 0.5);
-        padGain.gain.setTargetAtTime(0.03 + v[3] * 0.1, tc, 0.6);
-        leadGain.gain.setTargetAtTime(v[4], tc, 0.5);
-        intGain.gain.setTargetAtTime(v[5], tc, 0.5);
-        let act = false;
-        if (actGain) actGain.gain.setTargetAtTime(0, tc, 0.4);
-        if (sec === "combat" || sec === "combat-near") {
-          drumGain.gain.setTargetAtTime(0, tc, 0.3);
-          bassGain.gain.setTargetAtTime(0, tc, 0.3);
-          padGain.gain.setTargetAtTime(0, tc, 0.3);
-          leadGain.gain.setTargetAtTime(0, tc, 0.3);
-          intGain.gain.setTargetAtTime(0, tc, 0.3);
-        }
+      if (!musicOn || !audio || !musicGain) return;
+      const duck = radioBusy || radioQueue.length > 0;
+      const base = musicEnabled && !recoveryAudio() ? sector === 4 ? 0.22 : 0.34 : 0;
+      const level = duck ? base * 0.3 : base;
+      if (musicGainTarget !== level) {
+        musicGainTarget = level;
+        musicGain.gain.setTargetAtTime(level, audio.currentTime, duck ? 0.07 : 0.4);
       }
-      let duck = radioBusy || radioQueue.length > 0;
-      let base2 = musicEnabled && !recoveryAudio() ? sector === 4 ? 0.17 : 0.34 : 0;
-      musicGain.gain.setTargetAtTime(duck ? base2 * 0.3 : base2, audio.currentTime, duck ? 0.07 : 0.4);
     }, audioStart = function(enableSound = false) {
       if (!audio) {
         let noise = function(type, f) {
@@ -32677,25 +32575,23 @@ var init_OutputPass = __esm({
       return [src, g];
     }, loadReal = function() {
       if (!audio) return;
-      let defs = { engine: "audio/real/engine.mp3", afterburner: "audio/real/afterburner.mp3", takeoff: "audio/real/takeoff.mp3", landing: "audio/real/landing.mp3", deck: "audio/real/deck-ambience.mp3" };
-      for (let k in defs) {
-        fetch(defs[k]).then((r) => r.arrayBuffer()).then((b) => {
-          audio.decodeAudioData(b, (buf) => {
-            realBufs[k] = buf;
-            if (k === "engine" && !engRec) {
-              let r = startLoop("engine", "engine");
-              engRec = r[0];
-              engRecGain = r[1];
-            }
-            if (k === "deck" && !deckSrc) {
-              let r = startLoop("deck", "env");
-              deckSrc = r[0];
-              deckGain = r[1];
-            }
-          }, () => {
-          });
-        }).catch(() => {
-        });
+      const context = audio;
+      const defs = { engine: "audio/real/engine.mp3", afterburner: "audio/real/afterburner.mp3", takeoff: "audio/real/takeoff.mp3", landing: "audio/real/landing.mp3", deck: "audio/real/deck-ambience.mp3" };
+      for (const [key, url] of Object.entries(defs)) {
+        fetch(url).then(response => {
+          if (!response.ok) throw new Error("HTTP " + response.status);
+          return response.arrayBuffer();
+        }).then(bytes => context.decodeAudioData(bytes)).then(buf => {
+          if (audio !== context) return;
+          realBufs[key] = buf;
+          if (key === "engine" && !engRec) {
+            [engRec, engRecGain] = startLoop("engine", "engine");
+          }
+          if (key === "deck" && !deckSrc) {
+            [deckSrc, deckGain] = startLoop("deck", "env");
+          }
+          console.info("Carrier Strike real SFX ready:", key, buf.duration);
+        }).catch(error => console.warn("Carrier Strike real SFX unavailable:", key, error.message));
       }
     }, ensureRadioChain = function() {
       if (radioChain || !audio) return radioChain;
@@ -33341,7 +33237,7 @@ var init_OutputPass = __esm({
       const context = audio;
       for (const [key, file] of [["alarm", "audio/air-raid-alarm.mp3"], ["burst", "audio/enemy-siren-burst.mp3"]]) {
         const url = new URL(file, document.baseURI).href;
-        fetch(url).then(response => {
+        fetch(file).then(response => {
           if (!response.ok) throw new Error("HTTP " + response.status);
           return response.arrayBuffer();
         }).then(bytes => {
@@ -34319,22 +34215,23 @@ var init_OutputPass = __esm({
       }
       if (audio && soundOn) {
         let power = speed / 85, t = audio.currentTime, duck = radioBusy ? 0.22 : 1;
+        const syntheticEngine = engRecGain ? 0 : 1;
         let gLoad = 1;
         if (phase === "flight" || phase === "return" || turnTime > 0) gLoad = Math.min(2.3, 1 / Math.max(0.42, Math.cos(bankA)));
         if (turnTime > 0) gLoad = Math.max(gLoad, 1.55);
         let gB = gLoad - 1;
-        engineGain.gain.setTargetAtTime(phase === "landed" || phase === "crashed" ? 0 : (0.18 + power * 0.48) * (1 + gB * 0.38) * duck, t, phase === "landed" ? 1.5 : 0.15);
+        engineGain.gain.setTargetAtTime(phase === "landed" || phase === "crashed" ? 0 : syntheticEngine * ((0.18 + power * 0.48) * (1 + gB * 0.38) * duck), t, phase === "landed" ? 1.5 : 0.15);
         engineFilter.frequency.setTargetAtTime(260 + power * 1100 + gB * 300, t, 0.15);
         windGain.gain.setTargetAtTime(power * power * 0.32 * (1 + gB * 0.85) * (radioBusy ? 0.2 : 1) * (1 + (Math.abs(bankA) > 0.75 && speed > 40 ? 0.22 * Math.sin(now2 * 0.06) : 0)), t, 0.2);
         tone.frequency.setTargetAtTime(48 + power * 100, t, 0.15);
-        toneGain.gain.setTargetAtTime(phase === "landed" || phase === "crashed" ? 0 : (0.025 + power * 0.035) * duck, t, phase === "landed" ? 1.5 : 0.15);
+        toneGain.gain.setTargetAtTime(phase === "landed" || phase === "crashed" ? 0 : syntheticEngine * ((0.025 + power * 0.035) * duck), t, phase === "landed" ? 1.5 : 0.15);
         let wf = 620 + throttle * 1250 + power * 620 + gB * 260;
         whineOsc.frequency.setTargetAtTime(wf, t, 0.12);
         whineOsc2.frequency.setTargetAtTime(wf * 1.007 + 3, t, 0.12);
-        whineGain.gain.setTargetAtTime(phase === "landed" || phase === "crashed" ? 0 : (6e-3 + throttle * 0.035 + power * 0.02) * (1 + gB * 0.5) * duck, t, phase === "landed" ? 1.5 : 0.12);
-        rumbleGain.gain.setTargetAtTime(phase === "landed" || phase === "crashed" ? 0 : (0.05 + power * 0.16) * (1 + gB * 0.6) * duck, t, phase === "landed" ? 1.5 : 0.18);
+        whineGain.gain.setTargetAtTime(phase === "landed" || phase === "crashed" ? 0 : syntheticEngine * ((6e-3 + throttle * 0.035 + power * 0.02) * (1 + gB * 0.5) * duck), t, phase === "landed" ? 1.5 : 0.12);
+        rumbleGain.gain.setTargetAtTime(phase === "landed" || phase === "crashed" ? 0 : syntheticEngine * ((0.05 + power * 0.16) * (1 + gB * 0.6) * duck), t, phase === "landed" ? 1.5 : 0.18);
         let ab = throttle > 0.93 && (phase === "flight" || phase === "roll") ? 1 : 0;
-        abGain.gain.setTargetAtTime(ab * (0.05 + Math.random() * 0.05) * (radioBusy ? 0.25 : 1), t, 0.05);
+        abGain.gain.setTargetAtTime((realBufs.afterburner ? 0 : 1) * ab * (0.05 + Math.random() * 0.05) * (radioBusy ? 0.25 : 1), t, 0.05);
       }
       hot.emissiveIntensity = 0.05 + speed / 85 * 0.8;
       for (let f of exhausts) {
@@ -34388,14 +34285,14 @@ var init_OutputPass = __esm({
       alignBeam.visible = phase === "return" || phase === "approach";
       wDiv = sector === 4 ? 6 : advancedGraphics && fpsShow >= 45 ? 2 : fpsShow > 0 && fpsShow < 30 ? 6 : 3;
       if (audio && engRecGain) {
-        let tg = soundOn ? 0.04 + throttle * 0.3 + Math.min(speed, 120) / 120 * 0.12 : 0;
+        let tg = soundOn && phase !== "landed" && phase !== "crashed" ? 0.04 + throttle * 0.3 + Math.min(speed, 120) / 120 * 0.12 : 0;
         if (sector === 4 && !recoveryAudio()) tg *= 1.35;
         if (radioBusy) tg *= 0.3;
         engRecGain.gain.setTargetAtTime(tg, audio.currentTime, 0.1);
         engRec.playbackRate.setTargetAtTime(0.85 + throttle * 0.35, audio.currentTime, 0.2);
       }
       if (audio && deckGain) deckGain.gain.setTargetAtTime(soundOn && (phase === "deck" || phase === "landed") ? 0.45 : 0, audio.currentTime, 0.3);
-      if (phase === "flight" && throttle > 0.93 && !abRecOn) {
+      if (phase === "flight" && throttle > 0.93 && !abRecOn && realBufs.afterburner) {
         abRecOn = true;
         playReal("afterburner", "engine", 0.9);
       } else if (throttle < 0.85) abRecOn = false;
@@ -35192,12 +35089,13 @@ var init_OutputPass = __esm({
     const combatNoiseCache = Object.create(null);
     const distantBattleLast = { boom: -Infinity, gun: -Infinity };
     let audio = null, master, engineGain, windGain, engineFilter, windFilter, tone, toneGain, soundOn = false;
+    let musicGainTarget = -1;
     let musicOn = false, bootTried = false, musicGain = null, intGain = null, drumGain = null, bassGain = null, leadGain = null, actGain = null, actBuf = null, mStep = 0, mNext = 0, padOsc = [], padGain = null, musicEnabled = true, mSection = "deck", mBpm = 100, mBpmT = 100;
     const CHORDS = [[73.42, 146.83, 174.61, 220], [58.27, 116.54, 146.83, 174.61], [87.31, 174.61, 220, 261.63], [65.41, 130.81, 164.81, 196]];
     document.querySelector("#musicBtn").onclick = () => {
       musicEnabled = !musicEnabled;
       document.querySelector("#musicBtn").textContent = L("M\xDCZ\u0130K: ") + (musicEnabled ? LANG === "en" ? "ON" : "A\xC7IK" : LANG === "en" ? "OFF" : "KAPALI");
-      if (musicGain && audio) musicGain.gain.setTargetAtTime(musicEnabled ? 0.34 : 0, audio.currentTime, 0.15);
+      if (musicGain && audio) { musicGainTarget = -1; musicDirector(performance.now()); }
     };
     const MSECT = { deck: [104, 0.5, 0.55, 0.6, 0.1, 0.25], "intro-run": [118, 0.68, 0.72, 0.65, 0.22, 0.38], "intro-close": [122, 0.7, 0.6, 0.8, 0.3, 0.4], takeoff: [130, 0.95, 0.95, 0.8, 0.7, 0.7], cruise: [118, 0.6, 0.65, 0.6, 0.25, 0.35], "combat-near": [126, 0.8, 0.85, 0.65, 0.5, 0.6], combat: [136, 1, 1, 0.7, 0.85, 1], return: [108, 0.45, 0.5, 0.6, 0.15, 0.25], approach: [96, 0.5, 0.25, 0.8, 0, 0.12], landed: [92, 0.12, 0.15, 0.65, 0, 0.05], crashed: [84, 0.08, 0.1, 0.35, 0, 0] };
     let whineOsc, whineOsc2, whineFilter, whineGain, rumbleFilter, rumbleGain, abGain;
