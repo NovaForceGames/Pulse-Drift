@@ -33129,7 +33129,7 @@ var init_OutputPass = __esm({
         if (now2 > g.next) {
           g.next = now2 + 2600 + Math.random() * 2600;
           g.flash.material.opacity = 0.95;
-          fxSound(false);
+          battleEventSound(new T.Vector3(g.x, g.y + 6, g.z + 6), false);
           let sm = mesh(scene, new T.SphereGeometry(0.55, 8, 6), new T.MeshBasicMaterial({ color: 16767392 }), g.x, g.y + 6, g.z + 6);
           shells.push({ m: sm, vx: (Math.random() - 0.5) * 24, vy: 88 + Math.random() * 14, vz: 150 + Math.random() * 40, life: 4 });
         }
@@ -33153,6 +33153,7 @@ var init_OutputPass = __esm({
         nextAAAt = now2 + 1500;
         let g = guns[Math.floor(Math.random() * guns.length)];
         let from = new T.Vector3(g.x, g.y + 6, g.z + 6), to = jet.position.clone();
+        battleEventSound(from, false);
         let dir = to.sub(from).normalize();
         let tr = mesh(scene, new T.BoxGeometry(0.22, 0.22, 9), new T.MeshBasicMaterial({ color: 16742212, blending: T.AdditiveBlending, transparent: true, opacity: 0.95, depthWrite: false }), from.x, from.y, from.z);
         tr.lookAt(from.clone().add(dir));
@@ -33284,7 +33285,7 @@ var init_OutputPass = __esm({
       n.buffer = combatNoise("distantBoom", 1.1, x => Math.exp(-x * 3.2));
       let f = audio.createBiquadFilter();
       f.type = "lowpass";
-      f.frequency.value = 220;
+      f.frequency.value = 550;
       let ng = audio.createGain();
       ng.gain.value = g * 0.8;
       n.connect(f);
@@ -33343,8 +33344,23 @@ var init_OutputPass = __esm({
         let m = mesh(scene, new T.SphereGeometry(0.7 + Math.random() * 0.6, 7, 6), new T.MeshBasicMaterial({ color: 11901550, transparent: true, opacity: 0.5, depthWrite: false }), p2.x + (Math.random() - 0.5) * 2, gy + 0.8, p2.z + (Math.random() - 0.5) * 2);
         effects.push({ m, v: new T.Vector3((Math.random() - 0.5) * 3, 1.6 + Math.random() * 1.6, (Math.random() - 0.5) * 3), life: 0.7 + Math.random() * 0.4, max: 1, kind: "smoke" });
       }
+    }, battleEventSound = function(position, blast) {
+      if (!audio || !soundOn || !canCombat()) return;
+      const distance = jet.position.distanceTo(position);
+      if (!Number.isFinite(distance) || distance >= 1400) return;
+      if (distance <= 120) {
+        fxSound(blast);
+        return;
+      }
+      const now2 = performance.now(), key = blast ? "boom" : "gun";
+      if (now2 - distantBattleLast[key] < (blast ? 350 : 450)) return;
+      distantBattleLast[key] = now2;
+      const gain = (1 - distance / 1400) * (blast ? 0.72 : 0.58);
+      if (blast) distBoom(gain);
+      else distGuns(gain);
     }, burst = function(p2) {
-      fxSound(true);
+      if (canCombat()) battleEventSound(p2, true);
+      else fxSound(true);
       let flash = mesh(scene, new T.SphereGeometry(2.7, 12, 10), new T.MeshBasicMaterial({ color: 16767392, transparent: true, opacity: 0.95, blending: T.AdditiveBlending, depthWrite: false }), p2.x, p2.y, p2.z);
       flash.castShadow = false;
       effects.push({ m: flash, v: new T.Vector3(0, 2, 0), life: 0.3, max: 0.3, kind: "flash" });
@@ -33408,7 +33424,7 @@ var init_OutputPass = __esm({
         let t = targets.find((t2) => t2.alive && (!returnCombat() || t2.air) && jet.position.distanceTo(t2.g.position) < 180 + sortieTier * 18);
         if (t) {
           enemyAt = now2 + 2300 - sortieTier * 200;
-          fxSound(false);
+          battleEventSound(t.g.position, false);
           if (now2 - lastCallAt > 9e3) {
             lastCallAt = now2;
             radio("Kule: Eagle One, defensive! Bandits firing on you.|Pilot: " + (atkV++ % 2 ? "Rounds coming in! They are right on me \u2014 evading, evading!" : "Taking fire! Taking fire \u2014 breaking, defending!"));
@@ -34903,6 +34919,7 @@ var init_OutputPass = __esm({
     }
     let AM = null;
     const combatNoiseCache = Object.create(null);
+    const distantBattleLast = { boom: -Infinity, gun: -Infinity };
     let audio = null, master, engineGain, windGain, engineFilter, windFilter, tone, toneGain, soundOn = false;
     let musicOn = false, bootTried = false, musicGain = null, intGain = null, drumGain = null, bassGain = null, leadGain = null, actGain = null, actBuf = null, mStep = 0, mNext = 0, padOsc = [], padGain = null, musicEnabled = true, mSection = "deck", mBpm = 100, mBpmT = 100;
     const CHORDS = [[73.42, 146.83, 174.61, 220], [58.27, 116.54, 146.83, 174.61], [87.31, 174.61, 220, 261.63], [65.41, 130.81, 164.81, 196]];
