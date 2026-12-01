@@ -123,6 +123,7 @@ private final class GameMusicHandler: NSObject, WKScriptMessageHandler {
         }
         if action == "start" {
             started = true
+            print("Game music start:", path == menuPage ? "menu" : "carrier", "level:", level, "position:", player.currentTime)
             resumeIfNeeded()
         }
     }
@@ -131,6 +132,7 @@ private final class GameMusicHandler: NSObject, WKScriptMessageHandler {
         guard started, !interrupted, UIApplication.shared.applicationState == .active,
               let player = player, !player.isPlaying else { return }
         if !player.play() { print("Pulse Drift music playback failed") }
+        else { print("Pulse Drift music playing:", player.volume, player.currentTime) }
     }
 
     @objc private func willResignActive(_ note: Notification) { player?.pause() }
