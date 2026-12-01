@@ -33428,15 +33428,17 @@ var init_OutputPass = __esm({
     }, updateLock = function() {
       modeBtn.style.display = phase === "flight" || returnCombat() ? "block" : "none";
       airCue.style.display = "none";
-      if (!canFire() || turnTime > 0) {
+      if (!weaponsReady()) {
         locked = null;
         lockHUD.style.display = "none";
+        updateFireButton();
         return;
       }
       if (canCombat() && enemyContacts.size < 2 && soundOn) {
         const contact = targets.find(t => t.alive && t.kind === "jet" && !enemyContacts.has(t) && jet.position.distanceToSquared(t.g.position) < 810000);
         if (contact && enemyRadio(enemyContacts.size ? "contact2" : "contact")) enemyContacts.add(contact);
       }
+      cam.updateMatrixWorld();
       let air = targets.filter((t) => t.alive && t.air).sort((a, b) => jet.position.distanceToSquared(a.g.position) - jet.position.distanceToSquared(b.g.position))[0];
       if (air) {
         let d = air.g.position.clone().sub(jet.position), angle = Math.atan2(-d.x, -d.z) - headingA;
@@ -33454,7 +33456,23 @@ var init_OutputPass = __esm({
           radio("Pilot: Tally! Tally! Enemy aircraft in sight!");
         }
       }
-      let candidates = targets.filter((t) => t.alive && (!returnCombat() || t.air) && (t.g.position.x - jet.position.x) * -Math.sin(headingA) + (t.g.position.z - jet.position.z) * -Math.cos(headingA) > 0 && jet.position.distanceTo(t.g.position) < (t.air ? 650 : 360)).map((t) => ({ t, p: t.g.position.clone().project(cam) })).filter((o) => Math.abs(o.p.x) < 0.85 && Math.abs(o.p.y) < 0.85 && o.p.z < 1 && o.p.z > -1).sort((a, b) => (a.t === locked ? -2 : Math.hypot(a.p.x, a.p.y) - (a.t.air ? 0.3 : 0)) - (b.t === locked ? -2 : Math.hypot(b.p.x, b.p.y) - (b.t.air ? 0.3 : 0)));
+      if (weapon !== "MISSILE") {
+        locked = null;
+        lockHUD.style.display = "none";
+        updateFireButton();
+        return;
+      }
+      const forward = new T.Vector3(0, 0, -1).applyQuaternion(jet.quaternion);
+      const candidates = targets
+        .filter((t) => {
+          if (!t.alive || (!t.air && returnCombat())) return false;
+          const offset = t.g.position.clone().sub(jet.position);
+          const range = t.air ? 650 : 360;
+          return offset.dot(forward) > 0 && offset.lengthSq() < range * range;
+        })
+        .map((t) => ({ t, p: t.g.position.clone().project(cam) }))
+        .filter(({ p }) => Math.abs(p.x) < 0.85 && Math.abs(p.y) < 0.85 && p.z < 1 && p.z > -1)
+        .sort((a, b) => lockPriority(a) - lockPriority(b));
       if (candidates.length) {
         let o = candidates[0];
         if (locked !== o.t) {
@@ -33474,6 +33492,7 @@ var init_OutputPass = __esm({
         locked = null;
         lockHUD.style.display = "none";
       }
+      updateFireButton();
     }, combat = function(dt, now2) {
       if (canCombat() && now2 > enemyAt) {
         let t = targets.find((t2) => t2.alive && (!returnCombat() || t2.air) && jet.position.distanceTo(t2.g.position) < 180 + sortieTier * 18);
@@ -34391,12 +34410,9 @@ var init_OutputPass = __esm({
         // Sector is a mission milestone, never a flight boundary.
         // No automatic U-turn, heading lock or terrain teleport in either flight mode.
       }
-      fireBtn.disabled = !canFire() || turnTime > 0 || turnSettle > 0;
       document.querySelector("#testSound").style.display = launched ? "none" : "";
       fireBtn.style.display = phase === "flight" || returnCombat() ? "block" : "none";
-      fireBtn.style.opacity = fireBtn.disabled ? 0.45 : 1;
       if (sightEl) sightEl.style.display = view === 1 && (phase === "flight" || phase === "return") ? "block" : "none";
-      fireBtn.textContent = fireBtn.disabled ? LANG === "tr" ? "K\u0130L\u0130TL\u0130" : "SAFE" : L("ATE\u015E");
       if (launched && ["flight", "return", "approach"].includes(phase)) {
         let p2 = jet.position, z = p2.z + 1450, onDeck = phase === "approach" && Math.abs(p2.x) < 30 && p2.z > -130 && p2.z < 130;
         let ground = p2.z < -2700 ? Math.max(0, islandHeight(p2.x, p2.z) - 2) : Math.abs(p2.x) < 950 && Math.abs(z) < 900 ? Math.max(0, height(p2.x, z)) : 0;
@@ -34408,13 +34424,13 @@ var init_OutputPass = __esm({
           }
         }
       }
+      combat(dt, now2);
       updateLock();
       drawSpecial();
       if (locked && now2 > lockBeepAt) {
         lockBeepAt = now2 + 550;
         beep(1240, 0.05, "square", 0.035);
       }
-      combat(dt, now2);
       sumEl.style.display = phase === "crashed" ? "block" : "none";
       if (phase === "landed") sumEl.innerHTML = (specialDone() === 9 && safeLanding() ? L("\u{1F396} G\xD6REV TAMAMLANDI<br>") : LANG === "tr" ? "G\xD6REV EKS\u0130K<br>" : "MISSION INCOMPLETE<br>") + (LANG === "tr" ? "\xD6ZEL: " : "SPECIAL: ") + (specialDone() + (safeLanding() ? 1 : 0)) + "/10<br>" + (lastGrade ? L("\u0130ni\u015F notu: ") + lastGrade + "<br>" : "") + L("Vurulan hedef: ") + targets.filter((t) => !t.alive).length + "/" + targets.length + L(" \xB7 Skor: ") + score + (bestScore ? L("<br>REKOR: ") + bestScore : "");
       else if (phase === "crashed") sumEl.innerHTML = L("\u{1F4A5} U\xC7AK D\xDC\u015ET\xDC<br>Vurulan hedef: ") + targets.filter((t) => !t.alive).length + "/" + targets.length + L(" \xB7 Skor: ") + score + (bestScore ? L("<br>REKOR: ") + bestScore : "");
@@ -34477,6 +34493,15 @@ var init_OutputPass = __esm({
         vibeT = Math.max(0, vibeT - dt);
         cam.position.x += (Math.random() - 0.5) * 0.6 * vibeT;
         cam.position.y += (Math.random() - 0.5) * 0.5 * vibeT;
+      }
+      // Distant aircraft collapse to colored pixels in the daytime sky.
+      // Keep their simulation and radar active beyond the visual contact range.
+      const airVisualRangeSq = 900 * 900;
+      drone.visible = drone.position.distanceToSquared(cam.position) < airVisualRangeSq;
+      for (const target of targets) {
+        if (target.air && target.alive) {
+          target.g.visible = target.g.position.distanceToSquared(cam.position) < airVisualRangeSq;
+        }
       }
       updateFinale(now2);
       if (bloom.enabled) composer.render(dt);
@@ -35696,6 +35721,7 @@ var init_OutputPass = __esm({
     modeBtn.onclick = () => {
       weapon = weapon === "MISSILE" ? "GUN" : "MISSILE";
       modeBtn.textContent = weapon === "MISSILE" ? L("F\xDCZE") : L("MAK\u0130NEL\u0130");
+      updateLock();
     };
     const lockHUD = document.createElement("div");
     lockHUD.style.cssText = "position:fixed;pointer-events:none;z-index:9;border:2px solid #8dff85;color:#8dff85;font:bold 12px sans-serif;width:54px;height:54px;text-align:center;display:none";
@@ -35708,9 +35734,24 @@ var init_OutputPass = __esm({
     const recoveryAssist = () => fmode === "DESTEK" && phase === "return" && jet.position.z > -1800 && Math.abs(jet.position.x) < 350;
     const canCombat = () => phase === "flight" && sector === 4 || returnCombat();
     const canFire = () => (phase === "flight" && sector >= 2) || returnCombat();
+    const weaponsReady = () => launched && !paused && canFire() && turnTime <= 0 && turnSettle <= 0;
+    const updateFireButton = () => {
+      fireBtn.disabled = !weaponsReady() || (weapon === "MISSILE" && !locked);
+      fireBtn.style.opacity = fireBtn.disabled ? 0.45 : 1;
+      fireBtn.textContent = !weaponsReady()
+        ? (LANG === "tr" ? "EMNİYETTE" : "SAFE")
+        : fireBtn.disabled ? (LANG === "tr" ? "KİLİT BEKLENİYOR" : "WAITING FOR LOCK") : L("ATE\u015E");
+    };
+    const lockPriority = ({ t, p }) => t === locked ? -2 : Math.hypot(p.x, p.y) - (t.air ? 0.3 : 0);
     fireBtn.onclick = () => {
-      if (!launched || !canFire() || turnTime > 0 || turnSettle > 0 || performance.now() < shotAt) return;
-      let t = locked, missile = weapon === "MISSILE";
+      if (!weaponsReady() || performance.now() < shotAt) return;
+      const missile = weapon === "MISSILE";
+      const displayedLock = locked;
+      if (missile) {
+        updateLock();
+        if (!locked || locked !== displayedLock) return;
+      }
+      const t = missile ? locked : null;
       shotAt = performance.now() + (missile ? 850 : 150);
       if (missile) launchSound();
       else {
@@ -35744,6 +35785,7 @@ var init_OutputPass = __esm({
     pauseBtn.style.cssText = "position:fixed;top:120px;right:12px;z-index:30;padding:8px 10px;border-radius:10px;border:1px solid #ffffff44;background:#00000066;color:#fff;font-weight:700";
     pauseBtn.onclick = () => {
       paused = !paused;
+      updateLock();
       musicDirector(performance.now());
       pauseBtn.textContent = paused ? L("\u25B6 DEVAM") : L("\u23F8 DURAKLAT");
       if (paused) {
