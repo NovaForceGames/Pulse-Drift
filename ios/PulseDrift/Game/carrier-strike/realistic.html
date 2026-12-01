@@ -32435,6 +32435,7 @@ var init_OutputPass = __esm({
         };
         loadReal();
         loadCombatSirens();
+        preloadEnemyClips();
         let buffer = audio.createBuffer(1, audio.sampleRate * 3, audio.sampleRate), d = buffer.getChannelData(0), v = 0;
         for (let i = 0; i < d.length; i++) {
           v = (v + Math.random() * 0.04 - 0.02) / 1.02;
@@ -32578,15 +32579,16 @@ var init_OutputPass = __esm({
           return response.arrayBuffer();
         }).then(bytes => context.decodeAudioData(bytes)).then(buf => {
           if (audio !== context) return;
-          realBufs[key] = buf;
+          realBufs[key] = key === "engine" ? smoothEngineLoop(context, buf) : buf;
           if (key === "engine" && !engRec) {
             [engRec, engRecGain] = startLoop("engine", "engine");
+            engineAssetState = "ready"; reportEnginePath();
           }
           if (key === "deck" && !deckSrc) {
             [deckSrc, deckGain] = startLoop("deck", "env");
           }
           console.info("Carrier Strike real SFX ready:", key, buf.duration);
-        }).catch(error => console.warn("Carrier Strike real SFX unavailable:", key, error.message));
+        }).catch(error => { if (key === "engine") { engineAssetState = "FAILED: " + error.message; reportEnginePath(); } console.warn("Carrier Strike real SFX unavailable:", key, error.message); });
       }
     }, ensureRadioChain = function() {
       if (radioChain || !audio) return radioChain;
@@ -32681,6 +32683,7 @@ var init_OutputPass = __esm({
             setTimeout(safeFinish, wait);
           };
           clipSrc.start();
+          if (url.startsWith("audio/enemy-")) console.info("Enemy radio playing:", url, buf.duration);
           clipBed.start();
           try {
             let qs = audio.createBufferSource();
@@ -32711,25 +32714,22 @@ var init_OutputPass = __esm({
         go(clipBufs[url]);
         return;
       }
-      fetch(url).then((r) => r.arrayBuffer()).then((ab) => audio.decodeAudioData(ab)).then((buf) => {
-        clipBufs[url] = buf;
-        go(buf);
-      }).catch(() => {
+      const isEnemy = url.startsWith("audio/enemy-");
+      const pending = isEnemy ? loadEnemyClip(url) : fetch(url).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.arrayBuffer(); }).then(ab => audio.decodeAudioData(ab));
+      pending.then(buf => { clipBufs[url] = buf; go(buf); }).catch(error => {
+        console.warn("Radio clip unavailable:", url, error.message);
         if (token === radioToken) setTimeout(safeFinish, minHold);
       });
     }, pumpRadio = function() {
       if (radioBusy || !soundOn) return;
       let line;
-      if (radioQueue.length) line = radioQueue.shift();
-      else {
-        if (!enemyRadioQueue.length) return;
-        if (!canCombat()) { enemyRadioQueue.length = 0; return; }
-        if (paused) return;
-        const now = performance.now();
-        while (enemyRadioQueue.length && enemyRadioQueue[0].expires <= now) enemyRadioQueue.shift();
-        if (!enemyRadioQueue.length) return;
-        line = enemyRadioQueue.shift().line;
-      }
+      // Serve one enemy line after at most two normal lines, never interrupt active speech.
+      const enemyReady = enemyRadioQueue.length > 0 && !paused && canCombat();
+      if (enemyReady && (!radioQueue.length || primaryRadioStreak >= 2)) {
+        line = enemyRadioQueue.shift().line; primaryRadioStreak = 0;
+      } else if (radioQueue.length) {
+        line = radioQueue.shift(); primaryRadioStreak = Math.min(2, primaryRadioStreak + 1);
+      } else return;
       let pilot = line.startsWith("Pilot:"), enemy = line.startsWith("Enemy:"), phrase = line.replace(/^(Pilot|Kule|Enemy):\s*/, "");
       radioBusy = true;
       let token = ++radioToken;
@@ -32962,6 +32962,8 @@ var init_OutputPass = __esm({
       enemyRadioSaid.clear();
       enemyContacts.clear();
       enemyFighterLosses = 0;
+      enemyEngagementAt = null;
+      primaryRadioStreak = 0;
       for (let c of convoy) {
         c.alive = true;
         c.g.rotation.z = 0;
@@ -33211,7 +33213,7 @@ var init_OutputPass = __esm({
       og.gain.setValueAtTime(g, t);
       og.gain.exponentialRampToValueAtTime(1e-3, t + 1.1);
       o.connect(og);
-      og.connect(AM ? AM.env : master);
+      og.connect(AM ? AM.weapon : master);
       o.start(t);
       o.stop(t + 1.15);
       let n = audio.createBufferSource();
@@ -33223,7 +33225,7 @@ var init_OutputPass = __esm({
       ng.gain.value = g * 0.8;
       n.connect(f);
       f.connect(ng);
-      ng.connect(AM ? AM.env : master);
+      ng.connect(AM ? AM.weapon : master);
       n.start(t);
     }, distGuns = function(g) {
       if (!audio || !soundOn || (recoveryAudio() && !returnCombat())) return;
@@ -33351,7 +33353,7 @@ var init_OutputPass = __esm({
       let f = audio.createBiquadFilter(), g = audio.createGain();
       f.type = "lowpass";
       f.frequency.value = blast ? 450 : 1800;
-      g.gain.value = blast ? 0.8 : 0.45;
+      g.gain.value = blast ? 1.25 : 0.45;
       n.connect(f);
       f.connect(g);
       g.connect(AM ? AM.weapon : master);
@@ -33361,7 +33363,7 @@ var init_OutputPass = __esm({
         o.type = "sine";
         o.frequency.setValueAtTime(128, t);
         o.frequency.exponentialRampToValueAtTime(30, t + 0.55);
-        og.gain.setValueAtTime(0.85, t);
+        og.gain.setValueAtTime(1.15, t);
         og.gain.exponentialRampToValueAtTime(1e-3, t + 0.7);
         o.connect(og);
         og.connect(AM ? AM.weapon : master);
@@ -33386,7 +33388,7 @@ var init_OutputPass = __esm({
       const now2 = performance.now(), key = blast ? "boom" : "gun";
       if (now2 - distantBattleLast[key] < (blast ? 350 : 450)) return;
       distantBattleLast[key] = now2;
-      const gain = (1 - distance / 1400) * (blast ? 0.72 : 0.58);
+      const gain = (1 - distance / 1400) * (blast ? 1.1 : 0.58);
       if (blast) distBoom(gain);
       else distGuns(gain);
     }, burst = function(p2) {
@@ -33408,12 +33410,12 @@ var init_OutputPass = __esm({
     }, updateLock = function() {
       modeBtn.style.display = phase === "flight" || returnCombat() ? "block" : "none";
       airCue.style.display = "none";
-      if (!canCombat() || turnTime > 0) {
+      if (!canFire() || turnTime > 0) {
         locked = null;
         lockHUD.style.display = "none";
         return;
       }
-      if (enemyContacts.size < 2 && soundOn) {
+      if (canCombat() && enemyContacts.size < 2 && soundOn) {
         const contact = targets.find(t => t.alive && t.kind === "jet" && !enemyContacts.has(t) && jet.position.distanceToSquared(t.g.position) < 810000);
         if (contact && enemyRadio(enemyContacts.size ? "contact2" : "contact")) enemyContacts.add(contact);
       }
@@ -33984,7 +33986,7 @@ var init_OutputPass = __esm({
         }
         let desired;
         if (phase === "rollout") desired = 0;
-        else if (fmode === "DESTEK") desired = phase === "approach" ? Math.max(12, Math.min(25, 12 + Math.max(0, 65 - jet.position.y) * 0.3)) : phase === "return" ? 48 : sector === 4 ? 28 : 85;
+        else if (fmode === "DESTEK") desired = phase === "approach" ? Math.max(12, Math.min(25, 12 + Math.max(0, 65 - jet.position.y) * 0.3)) : phase === "return" ? 48 : 85;
         else desired = phase === "approach" ? brakeHeld ? 8 + throttle * 16 : 14 + throttle * 34 : phase === "return" ? brakeHeld ? 16 + throttle * 18 : 24 + throttle * 48 : phase === "roll" ? throttle * 95 : Math.max(18, throttle * 95);
         speed += (desired - speed) * (1 - Math.exp(-dt * (phase === "rollout" ? brakeHeld ? 3.4 : fmode === "DESTEK" || catchZ !== null ? 1.5 : 0.65 : phase === "roll" ? 0.9 : phase === "approach" ? brakeHeld ? 2.4 : 1.3 : 0.65)));
         if (phase === "roll") {
@@ -34013,6 +34015,10 @@ var init_OutputPass = __esm({
           turnTime = Math.max(0, turnTime - dt);
           headingA = turnFrom + (1 - turnTime / 1.6) * Math.PI * turnDir;
           jet.rotation.y = headingA;
+          if (phase === "flight" || phase === "return") {
+            jet.position.x += -Math.sin(headingA) * speed * dt;
+            jet.position.z += -Math.cos(headingA) * speed * dt;
+          }
           if (turnTime === 0) {
             headingA = turnFrom + Math.PI * turnDir;
             heading = Math.cos(headingA) >= 0 ? 1 : -1;
@@ -34234,14 +34240,15 @@ var init_OutputPass = __esm({
       }
       if (audio && soundOn) {
         let power = speed / 85, t = audio.currentTime, duck = radioBusy ? 0.22 : 1;
-        const syntheticEngine = engRecGain ? 0 : 1;
+        const syntheticEngine = bundledAppAudio || engRecGain ? 0 : 1;
+        reportEnginePath();
         let gLoad = 1;
         if (phase === "flight" || phase === "return" || turnTime > 0) gLoad = Math.min(2.3, 1 / Math.max(0.42, Math.cos(bankA)));
         if (turnTime > 0) gLoad = Math.max(gLoad, 1.55);
         let gB = gLoad - 1;
         engineGain.gain.setTargetAtTime(phase === "landed" || phase === "crashed" ? 0 : syntheticEngine * ((0.18 + power * 0.48) * (1 + gB * 0.38) * duck), t, phase === "landed" ? 1.5 : 0.15);
         engineFilter.frequency.setTargetAtTime(260 + power * 1100 + gB * 300, t, 0.15);
-        windGain.gain.setTargetAtTime(power * power * 0.32 * (1 + gB * 0.85) * (radioBusy ? 0.2 : 1) * (1 + (Math.abs(bankA) > 0.75 && speed > 40 ? 0.22 * Math.sin(now2 * 0.06) : 0)), t, 0.2);
+        windGain.gain.setTargetAtTime((bundledAppAudio ? 0 : 1) * power * power * 0.32 * (1 + gB * 0.85) * (radioBusy ? 0.2 : 1) * (1 + (Math.abs(bankA) > 0.75 && speed > 40 ? 0.22 * Math.sin(now2 * 0.06) : 0)), t, 0.2);
         tone.frequency.setTargetAtTime(48 + power * 100, t, 0.15);
         toneGain.gain.setTargetAtTime(phase === "landed" || phase === "crashed" ? 0 : syntheticEngine * ((0.025 + power * 0.035) * duck), t, phase === "landed" ? 1.5 : 0.15);
         let wf = 620 + throttle * 1250 + power * 620 + gB * 260;
@@ -34250,7 +34257,7 @@ var init_OutputPass = __esm({
         whineGain.gain.setTargetAtTime(phase === "landed" || phase === "crashed" ? 0 : syntheticEngine * ((6e-3 + throttle * 0.035 + power * 0.02) * (1 + gB * 0.5) * duck), t, phase === "landed" ? 1.5 : 0.12);
         rumbleGain.gain.setTargetAtTime(phase === "landed" || phase === "crashed" ? 0 : syntheticEngine * ((0.05 + power * 0.16) * (1 + gB * 0.6) * duck), t, phase === "landed" ? 1.5 : 0.18);
         let ab = throttle > 0.93 && (phase === "flight" || phase === "roll") ? 1 : 0;
-        abGain.gain.setTargetAtTime((realBufs.afterburner ? 0 : 1) * ab * (0.05 + Math.random() * 0.05) * (radioBusy ? 0.25 : 1), t, 0.05);
+        abGain.gain.setTargetAtTime((bundledAppAudio || realBufs.afterburner ? 0 : 1) * ab * (0.05 + Math.random() * 0.05) * (radioBusy ? 0.25 : 1), t, 0.05);
       }
       hot.emissiveIntensity = 0.05 + speed / 85 * 0.8;
       for (let f of exhausts) {
@@ -34349,7 +34356,7 @@ var init_OutputPass = __esm({
         }
         if (sector === 1 && z < -2350) {
           sector = 2;
-          radio("Pilot: Eagle One, feet wet.|Kule: Roger, proceed to the exercise island.");
+          radio("Pilot: Eagle One, feet wet.|Kule: Roger, proceed to the exercise island.|Kule: Eagle One, entering combat zone. You are cleared hot, weapons free.|Pilot: Cleared hot, weapons free, Eagle One.");
         }
         if (sector === 2 && z < -2750) {
           sector = 3;
@@ -34357,16 +34364,16 @@ var init_OutputPass = __esm({
         }
         if (sector === 3 && z < -3050) {
           sector = 4;
-          radio("Kule: Eagle One, entering combat zone. You are cleared hot, weapons free.|Pilot: Cleared hot, weapons free \u2014 tally ho! Bandits in sight, Eagle One.");
+          enemyEngagementAt = now2;
         }
-        if (sector === 4 && !turnTime && (z < -3900 && Math.cos(headingA) > 0.3 || z > -3050 && Math.cos(headingA) < -0.3)) {
+        if (fmode === "DESTEK" && sector === 4 && !turnTime && (z < -3900 && Math.cos(headingA) > 0.3 || z > -3050 && Math.cos(headingA) < -0.3)) {
           turnTime = 1.6;
           turnFrom = headingA;
           turnDir = -1;
         }
         if (sector >= 3) jet.position.y = Math.max(jet.position.y, islandHeight(jet.position.x, z) + 8);
       }
-      fireBtn.disabled = !canCombat() || turnTime > 0 || turnSettle > 0;
+      fireBtn.disabled = !canFire() || turnTime > 0 || turnSettle > 0;
       document.querySelector("#testSound").style.display = launched ? "none" : "";
       fireBtn.style.display = phase === "flight" || returnCombat() ? "block" : "none";
       fireBtn.style.opacity = fireBtn.disabled ? 0.45 : 1;
@@ -34424,6 +34431,7 @@ var init_OutputPass = __esm({
       if (audio) {
       }
       updateWar(dt, now2);
+      updateEnemyEngagement(now2);
       if (enemyRadioQueue.length && !radioBusy) pumpRadio();
       updateCombatSirens(now2);
       updateIntro(dt, now2);
@@ -34986,24 +34994,70 @@ var init_OutputPass = __esm({
     const MSECT = { deck: [104, 0.5, 0.55, 0.6, 0.1, 0.25], "intro-run": [118, 0.68, 0.72, 0.65, 0.22, 0.38], "intro-close": [122, 0.7, 0.6, 0.8, 0.3, 0.4], takeoff: [130, 0.95, 0.95, 0.8, 0.7, 0.7], cruise: [118, 0.6, 0.65, 0.6, 0.25, 0.35], "combat-near": [126, 0.8, 0.85, 0.65, 0.5, 0.6], combat: [136, 1, 1, 0.7, 0.85, 1], return: [108, 0.45, 0.5, 0.6, 0.15, 0.25], approach: [96, 0.5, 0.25, 0.8, 0, 0.12], landed: [92, 0.12, 0.15, 0.65, 0, 0.05], crashed: [84, 0.08, 0.1, 0.35, 0, 0] };
     let whineOsc, whineOsc2, whineFilter, whineGain, rumbleFilter, rumbleGain, abGain;
     let radioQueue = [], radioBusy = false, radioToken = 0, activeUtterance = null;
-    // Enemy chatter is low priority: never replace or clear tower/pilot messages.
+    // Enemy chatter is fair-scheduled at clip boundaries; emergency calls retain priority.
     const ENEMY_LINES = {"contact":"Enemy: Viper One to all flights. I have the bandit on scope — moving to engage.","contact2":"Enemy: Viper flight, enemy jet over the island. Weapons free — all aircraft, engage!","lock":"Enemy: Viper One. I have him locked — he cannot shake me.","missile":"Enemy: Viper One, fox three! Missile away!","hit":"Enemy: Viper Two is hit! I'm hit — breaking off!","down":"Enemy: Mayday, mayday! Viper One is going down!","retreat":"Enemy: Viper flight, fall back! We've lost too many — retreat, retreat!"};
     const enemyRadioQueue = [], enemyRadioSaid = new Set(), enemyContacts = new Set();
-    let enemyFighterLosses = 0;
+    let enemyFighterLosses = 0, enemyEngagementAt = null, primaryRadioStreak = 0;
+    const enemyClipLoads = {};
+    function loadEnemyClip(url) {
+      if (clipBufs[url]) return Promise.resolve(clipBufs[url]);
+      if (enemyClipLoads[url]) return enemyClipLoads[url];
+      const context = audio;
+      const task = fetch(url).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.arrayBuffer(); })
+        .then(bytes => { if (!bytes.byteLength) throw new Error("Empty clip"); return context.decodeAudioData(bytes); })
+        .then(buf => { clipBufs[url] = buf; console.info("Enemy radio ready:", url, buf.duration); return buf; })
+        .catch(error => { console.warn("Enemy radio unavailable:", url, error.message); throw error; })
+        .finally(() => { delete enemyClipLoads[url]; });
+      enemyClipLoads[url] = task;
+      return task;
+    }
+    function preloadEnemyClips() {
+      for (const line of Object.values(ENEMY_LINES)) loadEnemyClip(CLIPS[line]).catch(() => {});
+    }
     function enemyRadio(key) {
       if (!soundOn || paused || !canCombat() || enemyRadioSaid.has(key)) return false;
-      const now = performance.now();
-      while (enemyRadioQueue.length && enemyRadioQueue[0].expires <= now) enemyRadioQueue.shift();
-      if (enemyRadioQueue.length >= 5) return false;
-      enemyRadioQueue.push({ line: ENEMY_LINES[key], expires: now + 20000 });
+      enemyRadioQueue.push({ line: ENEMY_LINES[key], key });
       enemyRadioSaid.add(key);
+      console.info("Enemy radio queued:", key);
       return true;
+    }
+    // Scripted engagement chatter if a living fighter remains. Audio-only, no damage changes.
+    function updateEnemyEngagement(now2) {
+      if (!canCombat() || !soundOn || paused) return;
+      if (enemyEngagementAt === null) enemyEngagementAt = now2;
+      if (!targets.some(t => t.alive && t.kind === "jet")) return;
+      const elapsed = now2 - enemyEngagementAt;
+      enemyRadio("contact");
+      if (elapsed >= 2500) enemyRadio("contact2");
+      if (elapsed >= 5000) enemyRadio("lock");
+      if (elapsed >= 8000) enemyRadio("missile");
     }
     const chatterLines = ["Kule: Viper Two, Sea Giant. Wind two seven zero at eight, cleared for takeoff.|Pilot: Cleared for takeoff, Viper Two.", "Pilot: Sea Giant, Ghostrider Three, one zero miles south, inbound for recovery.|Kule: Ghostrider Three, roger. Expect Charlie on the hour.", "Kule: Ghostrider Three, call the ball.|Pilot: Ghostrider Three, ball, four point zero.|Kule: Roger ball, Ghostrider Three.", "Pilot: Sea Giant, Viper Two, ready at catapult two.|Kule: Viper Two, roger. Stand by for the launch."];
     let nextChatter = 4e4;
     const CLIPS = { "Enemy: Viper One to all flights. I have the bandit on scope — moving to engage.": "audio/enemy-contact.mp3", "Enemy: Viper flight, enemy jet over the island. Weapons free — all aircraft, engage!": "audio/enemy-contact-2.mp3", "Enemy: Viper One. I have him locked — he cannot shake me.": "audio/enemy-lock.mp3", "Enemy: Viper One, fox three! Missile away!": "audio/enemy-missile.mp3", "Enemy: Viper Two is hit! I'm hit — breaking off!": "audio/enemy-hit.mp3", "Enemy: Mayday, mayday! Viper One is going down!": "audio/enemy-down.mp3", "Enemy: Viper flight, fall back! We've lost too many — retreat, retreat!": "audio/enemy-retreat.mp3", "Kule: Eagle One, Sea Giant. Wind two seven zero at eight, deck is clear. Cleared for takeoff.": "audio/tower-cleared-takeoff.mp3", "Kule: Eagle One, rotate.": "audio/tower-rotate.mp3", "Kule: Eagle One, roger. Call the ball.": "audio/tower-call-the-ball.mp3", "Kule: Roger ball. Wind one five, deck steady. Cleared to land.": "audio/tower-cleared-land.mp3", "Kule: Eagle One, correct your alignment.": "audio/tower-correct-alignment.mp3", "Kule: Eagle One, check your altitude.": "audio/tower-check-altitude.mp3", "Kule: Welcome aboard, Eagle One.": "audio/tower-welcome-aboard.mp3", "Pilot: Eagle One, three down and locked, on final.": "audio/pilot-three-down.mp3", "Pilot: Eagle One, ball, three point five.": "audio/pilot-ball.mp3", "Pilot: Cleared to land, Eagle One.": "audio/pilot-cleared-land.mp3", "Pilot: Mayday, mayday, mayday! Eagle One is going down!": "audio/pilot-mayday-going-down-loud.mp3", "Pilot: Thanks, tower. Mission complete.": "audio/pilot-mission-complete.mp3", "Kule: Bolter, bolter! Go around, Eagle One. Climb to one thousand.": "audio/tower-bolter.mp3", "Kule: Eagle One, Sea Giant Tower, radio check. How do you read me?": "audio/tower-radio-check.mp3", "Kule: Eagle One, Sea Giant. Case One approved. Report see me at one zero.": "audio/tower-case-one.mp3", "Kule: Eagle One, Sea Giant. Rescue helicopter is launching now.": "audio/tower-rescue-heli.mp3", "Kule: Eagle One, Sea Giant. Rescue is on the way.": "audio/tower-rescue-way.mp3", "Kule: Eagle One, Sea Giant. Rescue is on the way. Hold on.": "audio/tower-rescue-hold.mp3", "Kule: Eagle One, check your gear.": "audio/tower-check-gear.mp3", "Kule: Eagle One, crash crew is rolling. Hold position.": "audio/tower-crash-crew.mp3", "Kule: Eagle One, crossing friendly land.": "audio/tower-crossing-land.mp3", "Kule: Eagle One, defensive! Bandits firing on you.": "audio/tower-defensive.mp3", "Kule: Eagle One, entering combat zone. You are cleared hot, weapons free.": "audio/tower-cleared-hot.mp3", "Kule: Eagle One, positive rate. Contact departure, one two four point five.": "audio/tower-positive-rate.mp3", "Kule: Eagle One, time expired. Mission aborted.": "audio/tower-time-expired.mp3", "Kule: Read you five by five, Eagle One.": "audio/tower-five-by-five.mp3", "Kule: Roger, proceed to the exercise island.": "audio/tower-proceed-island.mp3", "Kule: Warning, approaching hostile exercise zone.": "audio/tower-warning-zone.mp3", "Kule: Good hit, Eagle One. Splash one.": "audio/tower-good-hit.mp3", "Kule: All targets destroyed. Outstanding work, Eagle One.": "audio/tower-all-targets.mp3", "Kule: Touchdown confirmed. Good trap, wire 1, Eagle One.": "audio/tower-trap-wire-1.mp3", "Kule: Touchdown confirmed. Good trap, wire 2, Eagle One.": "audio/tower-trap-wire-2.mp3", "Kule: Touchdown confirmed. Good trap, wire 3, Eagle One.": "audio/tower-trap-wire-3.mp3", "Kule: Touchdown confirmed. Good trap, wire 4, Eagle One.": "audio/tower-trap-wire-4.mp3", "Pilot: Cleared for takeoff, Eagle One.": "audio/pilot-cleared-takeoff.mp3", "Pilot: Cleared hot, weapons free, Eagle One.": "audio/pilot-cleared-hot.mp3", "Pilot: Cleared hot, weapons free \u2014 tally ho! Bandits in sight, Eagle One!": "audio/pilot-tally-ho.mp3", "Pilot: Taking fire! Taking fire \u2014 breaking, defending!": "audio/pilot-defending-a.mp3", "Pilot: Rounds coming in! They are right on me \u2014 evading, evading!": "audio/pilot-defending-b.mp3", "Pilot: I am hit! I am hit \u2014 she is shaking, but I am still flying!": "audio/pilot-hit-a.mp3", "Pilot: Heavy damage! I can barely hold her together!": "audio/pilot-hit-b.mp3", "Pilot: Splash one! Got him \u2014 target destroyed!": "audio/pilot-splash-joy.mp3", "Pilot: All targets complete! Sky is clear \u2014 coming home, Sea Giant!": "audio/pilot-all-clear.mp3", "Pilot: Tally! Tally! Enemy aircraft in sight!": "audio/pilot-tally-first.mp3", "Pilot: I've got him! Lock is good \u2014 I've got him!": "audio/pilot-got-him.mp3", "Pilot: Mayday, mayday! Eagle One is going down!": "audio/pilot-mayday-going-down-loud.mp3", "Pilot: Copy, defending, Eagle One.": "audio/pilot-defending.mp3", "Pilot: Copy, mission aborted, Eagle One.": "audio/pilot-mission-aborted.mp3", "Pilot: Departure, one two four point five, Eagle One.": "audio/pilot-departure.mp3", "Pilot: Eagle One, airborne.": "audio/pilot-airborne.mp3", "Pilot: Eagle One, feet wet.": "audio/pilot-feet-wet.mp3", "Pilot: Mayday, mayday! Eagle One crashed on the deck!": "audio/pilot-mayday-deck-loud.mp3", "Pilot: Mayday, mayday! Eagle One is in the water!": "audio/pilot-mayday-water-loud.mp3", "Pilot: Mayday, mayday! We hit a building, Eagle One is down!": "audio/pilot-mayday-building-loud.mp3", "Pilot: Roger, bolter, going around.": "audio/pilot-bolter.mp3", "Pilot: Roger, braking.": "audio/pilot-braking.mp3", "Pilot: Roger, continuing outbound.": "audio/pilot-continuing.mp3", "Pilot: Roger, returning.": "audio/pilot-returning.mp3", "Pilot: Roger.": "audio/pilot-roger.mp3", "Pilot: Sea Giant Tower, Eagle One, catapult one, ready for departure.": "audio/pilot-catapult-ready.mp3", "Pilot: Sea Giant, Eagle One, two zero miles out, requesting Case One recovery.": "audio/pilot-case-one-req.mp3", "Pilot: Tower, Eagle One, loud and clear. How me?": "audio/pilot-radio-check.mp3", "Pilot: Tower, island in sight.": "audio/pilot-island-sight.mp3", "Pilot: Wilco, Eagle One.": "audio/pilot-wilco.mp3", "Pilot: Splash one, copy.": "audio/pilot-splash-copy.mp3", "Pilot: Copy, all targets complete. Returning to base.": "audio/pilot-all-targets-copy.mp3", "Pilot: Copy, taxi forward, Eagle One.": "audio/pilot-taxi-forward.mp3", "Kule: Viper Two, Sea Giant. Wind two seven zero at eight, cleared for takeoff.": "audio/tower-viper-cleared.mp3", "Pilot: Cleared for takeoff, Viper Two.": "audio/pilot-viper-cleared.mp3", "Pilot: Sea Giant, Ghostrider Three, one zero miles south, inbound for recovery.": "audio/pilot-ghost-inbound.mp3", "Kule: Ghostrider Three, roger. Expect Charlie on the hour.": "audio/tower-ghost-roger.mp3", "Kule: Ghostrider Three, call the ball.": "audio/tower-ghost-ball.mp3", "Pilot: Ghostrider Three, ball, four point zero.": "audio/pilot-ghost-ball.mp3", "Kule: Roger ball, Ghostrider Three.": "audio/tower-ghost-roger-ball.mp3", "Pilot: Sea Giant, Viper Two, ready at catapult two.": "audio/pilot-viper-cat2.mp3", "Kule: Viper Two, roger. Stand by for the launch.": "audio/tower-viper-standby.mp3" };
     let radioChain = null, clipBufs = {}, clipSrc = null, clipBed = null, radioLP = null;
     let realBufs = {}, engRec = null, engRecGain = null, deckSrc = null, deckGain = null, abRecOn = false;
+    const bundledAppAudio = location.protocol === "file:" && !!window.webkit?.messageHandlers?.bundledAudio;
+    let engineAssetState = "loading", enginePathReported = "";
+    function reportEnginePath() {
+      const path = engRecGain ? "REAL LOOP" : bundledAppAudio ? "SYNTH OFF / " + engineAssetState : "WEB SYNTH / " + engineAssetState;
+      if (path !== enginePathReported) { enginePathReported = path; console.info("Carrier Strike engine path:", path); }
+    }
+    // Smooth the real motor loop seam over 50 ms; original MP3 remains unchanged.
+    function smoothEngineLoop(context, input) {
+      const n = Math.min(Math.floor(input.sampleRate * 0.05), Math.floor(input.length / 4));
+      if (n < 2) return input;
+      const out = context.createBuffer(input.numberOfChannels, input.length - n, input.sampleRate);
+      for (let ch = 0; ch < input.numberOfChannels; ch++) {
+        const src = input.getChannelData(ch), dst = out.getChannelData(ch);
+        dst.set(src.subarray(n, input.length - n));
+        for (let i = 0; i < n; i++) {
+          const a = i / (n - 1);
+          dst[input.length - 2*n + i] = src[input.length - n + i] * (1-a) + src[i] * a;
+        }
+      }
+      return out;
+    }
     document.querySelector("#testSound").onclick = () => {
       try {
         audioStart(true);
@@ -35484,8 +35538,9 @@ var init_OutputPass = __esm({
     document.body.appendChild(airCue);
     const returnCombat = () => phase === "return" && sector === 4 && jet.position.z < -2350;
     const canCombat = () => phase === "flight" && sector === 4 || returnCombat();
+    const canFire = () => (phase === "flight" && sector >= 2) || returnCombat();
     fireBtn.onclick = () => {
-      if (!launched || !canCombat() || turnTime > 0 || turnSettle > 0 || performance.now() < shotAt) return;
+      if (!launched || !canFire() || turnTime > 0 || turnSettle > 0 || performance.now() < shotAt) return;
       let t = locked, missile = weapon === "MISSILE";
       shotAt = performance.now() + (missile ? 850 : 150);
       if (missile) launchSound();
