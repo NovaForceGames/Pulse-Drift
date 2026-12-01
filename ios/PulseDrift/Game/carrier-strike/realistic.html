@@ -34085,7 +34085,7 @@ var init_OutputPass = __esm({
             }
           }
         }
-        if (fmode === "DESTEK" && phase === "return" && returnLeg === "final" && speed < 70 && jet.position.z < -180 && jet.position.z > -1030 && Math.abs(jet.position.x) < 45 && Math.abs(Math.atan2(Math.sin(headingA - Math.PI), Math.cos(headingA - Math.PI))) <= 0.35) document.querySelector("#launch").click();
+        if (recoveryAssist() && returnLeg === "final" && speed < 70 && jet.position.z > -1030 && linedUpForApproach()) document.querySelector("#launch").click();
         if (phase === "return" || phase === "approach") {
           let onDeck = Math.abs(jet.position.x) < 30 && jet.position.z > -130 && jet.position.z < 130;
           let localZ = jet.position.z + 1450;
@@ -34102,7 +34102,10 @@ var init_OutputPass = __esm({
           }
           vRateS += (vT - vRateS) * (1 - Math.exp(-dt * (phase === "approach" ? 3.5 : 8)));
           if (phase === "approach" && jet.position.z < -60) vRateS = Math.max(vRateS, -20);
-          if ((fmode !== "DESTEK" || (phase === "return" && !recoveryAssist())) && !onDeck) floor = -10;
+          if (recoveryAssist() && jet.position.z < -2700) {
+            floor = Math.max(floor, assistClearance(jet.position.x, jet.position.z));
+          }
+          if (fmode !== "DESTEK" && !onDeck) floor = -10;
           jet.position.y = Math.max(floor, Math.min(220, jet.position.y + vRateS * dt));
           if (speed < 20 && !(onDeck && jet.position.y < 16)) jet.position.y = Math.max(floor, jet.position.y - (20 - speed) * 0.5 * dt);
           if (phase === "approach" && jet.position.z > 20 && Math.abs(jet.position.x) < 30 && jet.position.y > 26) goAround(false);
@@ -34143,7 +34146,7 @@ var init_OutputPass = __esm({
               crashRadio("Pilot: Mayday, mayday! Eagle One crashed on the deck!|Kule: Eagle One, crash crew is rolling. Hold position.");
             }
           }
-          if (jet.position.z > 125 && phase !== "rollout") {
+          if (phase === "approach" && jet.position.z > 125) {
             phase = "flight";
             heading = 1;
             headingA = 0;
@@ -34190,15 +34193,19 @@ var init_OutputPass = __esm({
           pitchA += (sy * 0.85 - pitchA) * (1 - Math.exp(-dt * 2.6)) * Math.min(1, Math.max(0.35, speed / 40));
         } else pitchA += (0 - pitchA) * (1 - Math.exp(-dt * 3));
         if (phase === "return") {
-          if (returnLeg === "outbound" && jet.position.z < -900 && Math.abs(jet.position.x) < 100) returnLeg = "final";
-          if (returnLeg === "final" && jet.position.z > -180) returnLeg = "outbound";
-          let look = Math.max(160, speed * 4);
-          let desired2 = returnLeg === "outbound" ? Math.atan2(jet.position.x, look) : Math.PI - Math.atan2(jet.position.x, look);
-          let delta = Math.atan2(Math.sin(desired2 - headingA), Math.cos(desired2 - headingA));
-          let rate = Math.min(0.95, Math.max(0.35, 42 / Math.max(speed, 20)));
-          // Recovery guidance only after requesting return, near the carrier,
-          // and only with a neutral stick. Manual never gets automatic heading input.
-          let turn = recoveryAssist() && Math.abs(sx) < 0.12 ? Math.max(-rate, Math.min(rate, delta * 1.8)) : -sx * rate;
+          const { x, z } = jet.position;
+          if (returnLeg === "final" && z >= -180) returnLeg = "outbound";
+          if (returnLeg === "outbound" && Math.hypot(x, z - returnWaypointZ) <= 105) returnLeg = "final";
+          const lookAhead = Math.max(160, speed * 4);
+          const course = returnLeg === "outbound"
+            ? Math.atan2(x, z - returnWaypointZ)
+            : Math.PI - Math.atan2(x, lookAhead);
+          const delta = headingError(course);
+          const rate = Math.min(0.95, Math.max(0.35, 42 / Math.max(speed, 20)));
+          // A pilot input overrides assisted steering during recovery.
+          const turn = recoveryAssist() && Math.abs(sx) < 0.12
+            ? Math.max(-rate, Math.min(rate, delta * 1.8))
+            : -sx * rate;
           headingA += turn * dt;
           returnBank = Math.max(-0.65, Math.min(0.65, turn * 0.75));
           heading = Math.cos(headingA) >= 0 ? 1 : -1;
@@ -34323,6 +34330,13 @@ var init_OutputPass = __esm({
           AM._weaponGain = weaponGain;
           AM.weapon.gain.setTargetAtTime(weaponGain, audio.currentTime, 0.035);
         }
+      }
+      const showReturnCue = phase === "return" && fmode === "MANUEL";
+      returnCue.hidden = !showReturnCue;
+      if (showReturnCue) {
+        const { x, z } = jet.position;
+        returnArrow.style.transform = `rotate(${-headingError(Math.atan2(x, z))}rad)`;
+        returnDistance.textContent = `${LANG === "tr" ? "GEMİ" : "CARRIER"} · ${Math.round(Math.hypot(x, z))} m`;
       }
       alignBeam.visible = phase === "return" || phase === "approach";
       wDiv = sector === 4 ? 6 : 3;
@@ -35145,7 +35159,19 @@ var init_OutputPass = __esm({
         });
       }
     });
+    const returnWaypointZ = -1250;
     let returnLeg = "outbound", returnBank = 0;
+    const returnCue = document.createElement("div");
+    returnCue.id = "returnCue";
+    returnCue.hidden = true;
+    returnCue.style.cssText = "position:fixed;top:36%;left:50%;transform:translateX(-50%);z-index:9;pointer-events:none;background:#102e48ed;color:#fff;border:1px solid #a7d8e7;border-radius:8px;padding:4px 12px;text-align:center;font:bold 13px system-ui";
+    const returnArrow = document.createElement("div");
+    returnArrow.textContent = "▲";
+    returnArrow.style.cssText = "color:#a7ecff;font-size:26px;line-height:1";
+    returnArrow.setAttribute("aria-hidden", "true");
+    const returnDistance = document.createElement("div");
+    returnCue.append(returnArrow, returnDistance);
+    document.body.appendChild(returnCue);
     let id = null, jx = 0, jy = 0, launched = false, speed = 0, view = 0, phase = "deck", heading = 1, headingA = 0, bankA = 0, pitchA = 0, throttle = 0, fmode = "MANUEL", vy = 0, prevY = 10, turnSettle = 0, brakeHeld = false, missionType = "VURUS", missionTime = 0, ringIdx = 0, warnAt = 0, fpsShow = 0, fpsAcc = 0, fpsN = 0, fpsT = 0, prLevel = 1;
     const stick = document.querySelector("#stick"), knob = document.querySelector("#knob");
     stick.onpointerdown = (e) => {
@@ -35248,13 +35274,13 @@ var init_OutputPass = __esm({
         flushRadio();
         turnTime = 0;
         turnSettle = 0;
-        returnLeg = jet.position.z < -900 ? "final" : "outbound";
+        returnLeg = linedUpForApproach() ? "final" : "outbound";
         returnBank = 0;
         if (recoveryAssist()) jet.position.y = Math.max(35, jet.position.y);
         radio("Pilot: Sea Giant, Eagle One, two zero miles out, requesting Case One recovery.|Kule: Eagle One, Sea Giant. Case One approved. Report see me at one zero.|Pilot: Wilco, Eagle One.");
         document.querySelector("#launch").textContent = L("\u0130N\u0130\u015E TAKIMI");
       } else if (phase === "return") {
-        if (jet.position.z > -180 || Math.abs(jet.position.x) > 45 || Math.abs(Math.atan2(Math.sin(headingA - Math.PI), Math.cos(headingA - Math.PI))) > 0.35) {
+        if (!linedUpForApproach()) {
           document.querySelector("#radioText").textContent = LANG === "tr" ? "Pist hizas\u0131na d\xF6n\xFC\u015F s\xFCr\xFCyor." : "Returning to runway alignment.";
           return;
         }
@@ -35567,7 +35593,9 @@ var init_OutputPass = __esm({
     airCue.style.cssText = "position:fixed;pointer-events:none;z-index:9;color:#ffb45a;font:bold 11px system-ui;text-shadow:0 1px 3px black;display:none";
     document.body.appendChild(airCue);
     const returnCombat = () => phase === "return" && sector === 4 && jet.position.z < -2350;
-    const recoveryAssist = () => fmode === "DESTEK" && phase === "return" && jet.position.z > -1800 && Math.abs(jet.position.x) < 350;
+    const recoveryAssist = () => fmode === "DESTEK" && phase === "return";
+    const headingError = (course) => Math.atan2(Math.sin(course - headingA), Math.cos(course - headingA));
+    const linedUpForApproach = () => jet.position.z < -180 && Math.abs(jet.position.x) < 45 && Math.abs(headingError(Math.PI)) <= 0.35;
     const canCombat = () => phase === "flight" && sector === 4 || returnCombat();
     const canFire = () => (phase === "flight" && sector >= 2) || returnCombat();
     const weaponsReady = () => launched && !paused && canFire() && turnTime <= 0 && turnSettle <= 0;
