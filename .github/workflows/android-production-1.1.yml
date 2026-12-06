@@ -53,3 +53,10 @@ jobs:
           if-no-files-found: error
           retention-days: 5
           compression-level: 0
+      - name: Verify offline launch, language and pause on an Android emulator
+        run: |
+          sudo install -m 0644 /dev/null /etc/udev/rules.d/99-pulse-kvm.rules
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-pulse-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          bash scripts/android-production/emulator-smoke.sh android-production/app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/bundletool.jar"

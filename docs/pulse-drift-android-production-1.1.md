@@ -51,6 +51,12 @@ contains no signing credentials or publishing step.
 
 ## QA before the production application
 
+Isolated CI also installs a disposable test-signed APK in an Android API 35
+emulator. With airplane mode active it checks English, Turkish, English
+fallback, entry into Level 1 and returning to its pause screen. The emulator
+APK is not retained or signed with the Play upload key. This check does not
+replace physical Android audio, rendering or controls testing.
+
 1. Install a local QA APK or approved bundletool APK set on a test device.
    Boot offline in Turkish, English and one unsupported locale (English
    fallback); switch locale and verify the menu, result screen, missions and
