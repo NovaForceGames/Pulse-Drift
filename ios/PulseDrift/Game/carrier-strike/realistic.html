@@ -35814,13 +35814,13 @@ var init_OutputPass = __esm({
     document.body.appendChild(landingLookHUD);
 
     const landingCanvas = renderer.domElement;
-    const orbitPos = new T.Vector3(), orbitQuat = new T.Quaternion();
+    const orbitEntryPos = new T.Vector3(), orbitEntryQuat = new T.Quaternion();
     const normalPos = new T.Vector3(), normalQuat = new T.Quaternion();
     const orbitLift = 2;
     const minOrbitPitch = T.MathUtils.degToRad(4), maxOrbitPitch = T.MathUtils.degToRad(68);
     const orbitPitch = (angle) => T.MathUtils.clamp(angle, minOrbitPitch, maxOrbitPitch);
     const canLandingLook = () => !paused && !launched && speed === 0 && safeLanding();
-    let orbitReady = false, orbitActive = false, orbitEnter = 0, orbitReturn = 0;
+    let orbitReady = false, orbitActive = false, orbitEnter = 0;
     let orbitPointer = null, orbitX = 0, orbitY = 0, orbitYaw = 0, orbitElevation = 0;
     let goalYaw = 0, goalElevation = 0, orbitRadius = 25;
     function releaseLandingLook(event) {
@@ -35848,11 +35848,12 @@ var init_OutputPass = __esm({
         orbitRadius = Math.max(18, Math.hypot(x, y, z));
         orbitYaw = goalYaw = Math.atan2(z, x);
         orbitElevation = goalElevation = orbitPitch(Math.atan2(y, Math.hypot(x, z)));
+        orbitEntryPos.copy(cam.position);
+        orbitEntryQuat.copy(cam.quaternion);
         normalPos.copy(cam.position);
         normalQuat.copy(cam.quaternion);
         orbitActive = true;
         orbitEnter = 1;
-        orbitReturn = 0;
         landingLookHint.hidden = true;
         landingLookReset.hidden = false;
       }
@@ -35866,11 +35867,17 @@ var init_OutputPass = __esm({
     window.addEventListener("blur", releaseLandingLook);
     window.addEventListener("pagehide", releaseLandingLook);
     document.addEventListener("visibilitychange", releaseLandingLook);
+    // This sibling of the canvas never starts an orbit gesture.
+    landingLookReset.addEventListener("pointerdown", (event) => event.stopPropagation());
     landingLookReset.addEventListener("click", () => {
-      releaseLandingLook();
       if (!orbitActive) return;
+      releaseLandingLook();
       orbitActive = false;
-      orbitReturn = 1;
+      orbitEnter = 0;
+      // Restore the entire last cinematic pose immediately, independent of FPS.
+      // Subsequent frames use updateFinale's normal camera without an override.
+      cam.position.copy(normalPos);
+      cam.quaternion.copy(normalQuat);
       landingLookReset.hidden = true;
       landingLookHint.hidden = false;
     });
@@ -35883,13 +35890,16 @@ var init_OutputPass = __esm({
         if (!ready) {
           releaseLandingLook();
           orbitActive = false;
-          orbitReturn = 0;
+          orbitEnter = 0;
           landingLookHint.hidden = false;
           landingLookReset.hidden = true;
         }
       }
       if (!ready) return;
       if (orbitActive) {
+        // updateFinale set the current canonical pose before this override.
+        normalPos.copy(cam.position);
+        normalQuat.copy(cam.quaternion);
         const weight = 1 - Math.exp(-Math.max(0, dt) * 13);
         orbitYaw += (goalYaw - orbitYaw) * weight;
         orbitElevation += (goalElevation - orbitElevation) * weight;
@@ -35901,20 +35911,9 @@ var init_OutputPass = __esm({
         cam.lookAt(jet.position.x, jet.position.y + orbitLift, jet.position.z);
         if (orbitEnter > 0.005) {
           orbitEnter *= 1 - weight;
-          cam.position.lerp(normalPos, orbitEnter);
-          cam.quaternion.slerp(normalQuat, orbitEnter);
+          cam.position.lerp(orbitEntryPos, orbitEnter);
+          cam.quaternion.slerp(orbitEntryQuat, orbitEnter);
         }
-        orbitPos.copy(cam.position);
-        orbitQuat.copy(cam.quaternion);
-      } else if (orbitReturn > 0.005) {
-        // Blend to the current cinematic pose, not a frozen point on its path.
-        orbitReturn *= Math.exp(-Math.max(0, dt) * 11);
-        normalPos.copy(cam.position);
-        normalQuat.copy(cam.quaternion);
-        cam.position.copy(orbitPos).lerp(normalPos, 1 - orbitReturn);
-        cam.quaternion.copy(orbitQuat).slerp(normalQuat, 1 - orbitReturn);
-      } else {
-        orbitReturn = 0;
       }
     }
 
