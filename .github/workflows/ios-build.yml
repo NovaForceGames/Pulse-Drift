@@ -46,6 +46,9 @@ jobs:
           test -s "$APP/Game/index.html" || { echo "::error::Game HTML missing from app bundle"; exit 1; }
           test -s "$APP/Game/privacy.html" || { echo "::error::Privacy document missing from app bundle"; exit 1; }
           test -s "$APP/Game/icon.svg" || { echo "::error::Game icon SVG missing from app bundle"; exit 1; }
+          RETURN_MUSIC="carrier-strike/audio/music-action.mp3"
+          test -s "$APP/Game/$RETURN_MUSIC" || { echo "::error::Carrier Strike music missing from app bundle"; exit 1; }
+          cmp "ios/PulseDrift/Game/$RETURN_MUSIC" "$APP/Game/$RETURN_MUSIC"
           test "$(plutil -extract CFBundleIdentifier raw -o - "$APP/Info.plist")" = "games.novaforce.pulsedrift"
           echo "Offline game resources and bundle identifier verified."
 

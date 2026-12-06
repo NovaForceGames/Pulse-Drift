@@ -73,8 +73,8 @@ final class ViewController: UIViewController, WKNavigationDelegate {
 }
 
 // A single prepared player belongs to the web view, not either HTML document.
-// Only a user-initiated start message begins playback; navigation and level
-// changes never seek or create a second player.
+// Only user-initiated start and Carrier Strike recovery begin playback.
+// Level and navigation changes do not seek or create a second player.
 private final class GameMusicHandler: NSObject, WKScriptMessageHandler {
     private let menuPage: String
     private let carrierPage: String
@@ -115,16 +115,24 @@ private final class GameMusicHandler: NSObject, WKScriptMessageHandler {
               let player = player else { return }
         let path = origin.standardizedFileURL.resolvingSymlinksInPath().path
         guard path == menuPage || path == carrierPage else { return }
-        guard action == "start" || action == "level" else { return }
+        let isRecoveryStart = action == "recovery"
+        let isRecoveryEnd = action == "recovery-end"
+        guard action == "start" || action == "level" ||
+              (path == carrierPage && (isRecoveryStart || isRecoveryEnd)) else { return }
         let level = Float(min(1, max(0, number.doubleValue)))
+        if isRecoveryStart {
+            // A phase transition reuses the prepared player, with one seek.
+            player.setVolume(0, fadeDuration: 0)
+            player.currentTime = 0
+        }
         if player.isPlaying {
-            player.setVolume(level, fadeDuration: 0.12)
+            player.setVolume(level, fadeDuration: isRecoveryEnd ? 0.32 : 0.12)
         } else {
             player.volume = level
         }
-        if action == "start" {
+        if action == "start" || isRecoveryStart {
             started = true
-            print("Game music start:", path == menuPage ? "menu" : "carrier", "level:", level, "position:", player.currentTime)
+            print("Game music start:", path == menuPage ? "menu" : "carrier", "action:", action, "level:", level, "position:", player.currentTime)
             resumeIfNeeded()
         }
     }

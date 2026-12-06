@@ -32349,8 +32349,13 @@ var init_OutputPass = __esm({
       if (musicOn || !audio) return;
       musicOn = true;
       const context = audio;
-      // Both renderers use the same bundled CC0 track. Warm the Web Audio
-      // decode so the separate recovery stem can start from zero on demand.
+      if (nativeMusic) {
+        // The standalone iOS player already owns this exact bundled asset.
+        // Do not depend on a second file:// fetch/decode to hear RETURN.
+        nativeMusic.postMessage({action:"start", level: musicEnabled && soundOn && !paused && !recoveryAudio() ? (sector === 4 ? 0.22 : 0.34) * 0.65 : 0});
+        musicDirector(performance.now());
+        return;
+      }
       carrierMusicBuffer = fetch("audio/music-action.mp3").then(response => {
         if (!response.ok) throw new Error("HTTP " + response.status);
         return response.arrayBuffer();
@@ -32359,14 +32364,9 @@ var init_OutputPass = __esm({
         return context.decodeAudioData(bytes);
       }).catch(error => {
         console.warn("Carrier Strike music unavailable:", error.message);
+        carrierMusicBuffer = null;
         return null;
       });
-      if (nativeMusic) {
-        // Reuse the already-running iOS player; start is idempotent across pages.
-        nativeMusic.postMessage({action:"start", level: musicEnabled && soundOn && !paused && !recoveryAudio() ? (sector === 4 ? 0.22 : 0.34) * 0.65 : 0});
-        musicDirector(performance.now());
-        return;
-      }
       musicGain = context.createGain();
       musicGain.gain.value = musicEnabled ? 0.34 : 0;
       musicGain.connect(AM ? AM.music : master);
@@ -32382,8 +32382,9 @@ var init_OutputPass = __esm({
       });
       // No synthesized percussion or repeating fallback soundtrack.
     }, musicDirector = function(now2) {
-      updateRecoveryMusic();
       if (!musicOn || !audio || (!nativeMusic && !musicGain)) return;
+      if (nativeMusic && updateNativeRecoveryMusic(now2)) return;
+      if (!nativeMusic) updateRecoveryMusic();
       const duck = radioBusy || radioQueue.length > 0;
       // Keep the original flight bed muted until a departing recovery stem
       // finishes fading: two copies of the same track must not overlap.
@@ -33671,6 +33672,7 @@ var init_OutputPass = __esm({
       jet.position.y = Math.max(42, jet.position.y);
       document.querySelector("#launch").textContent = L("GER\u0130 D\xD6N");
       radio(manual ? "Pilot: Eagle One, going around.|Kule: Roger, Eagle One. Climb to pattern altitude and rejoin." : "Kule: Eagle One, wave off, wave off! Climb and go around.|Pilot: Going around, Eagle One.");
+      musicDirector(performance.now());
     }, collisionCrash = function() {
       if (phase === "crashed") return;
       collisionCause = true;
@@ -33691,14 +33693,19 @@ var init_OutputPass = __esm({
           if (sy2 > 4 && sy2 < 60 && sx2 < 200 && sz < 200) obstacleBounds.push(b);
         }
       });
-    }, assistClearance = function(x, z) {
+    }, assistClearance = function(x, z, margin = 35, includeCity = true) {
       let dx = -Math.sin(headingA), dz = -Math.cos(headingA), look = Math.max(40, speed * 2), top = 0;
       for (let d = 0; d <= look; d += 5) {
         let px2 = x + dx * d, pz2 = z + dz * d;
-        top = Math.max(top, islandHeight(px2, pz2));
+        // Recovery crosses both scenery islands; sample the same terrain
+        // surfaces as the game collision check along the look-ahead.
+        const cityZ = pz2 + 1450;
+        const ground = pz2 < -2700 ? islandHeight(px2, pz2)
+          : includeCity && Math.abs(px2) < 950 && Math.abs(cityZ) < 900 ? height(px2, cityZ) : 0;
+        top = Math.max(top, ground);
         for (let b of obstacleBounds) if (px2 >= b.min.x - 12 && px2 <= b.max.x + 12 && pz2 >= b.min.z - 12 && pz2 <= b.max.z + 12) top = Math.max(top, b.max.y);
       }
-      return top + 35;
+      return top + margin;
     }, drawRadar = function() {
       careerBrief.style.display = phase === "flight" || phase === "return" || phase === "approach" || phase === "rollout" ? "none" : "block";
       const showR = phase === "flight" || phase === "return" || phase === "approach";
@@ -34092,7 +34099,7 @@ var init_OutputPass = __esm({
           const departureAssist = fmode === "DESTEK" && sector === 0 && jet.position.z > -550;
           jet.position.y = Math.max(departureAssist ? floor : -10, Math.min(250, jet.position.y + Math.sin(pitchA) * Math.max(speed, 18) * dt - sink * dt));
           if (jet.position.z < -2500) {
-            let clearance = assistClearance(jet.position.x, jet.position.z);
+            let clearance = assistClearance(jet.position.x, jet.position.z, 35, false);
             if (jet.position.y < clearance && performance.now() - warnAt > 2500) {
               warnAt = performance.now();
               document.querySelector("#radioText").textContent = LANG === "tr" ? "D\u0130KKAT \u2014 ARAZ\u0130YE YAKIN" : "CAUTION \u2014 TERRAIN";
@@ -34130,8 +34137,11 @@ var init_OutputPass = __esm({
           }
           vRateS += (vT - vRateS) * (1 - Math.exp(-dt * (phase === "approach" ? 3.5 : 8)));
           if (phase === "approach" && jet.position.z < -60) vRateS = Math.max(vRateS, -20);
-          if (recoveryAssist() && jet.position.z < -2700) {
+          if (recoveryAssist()) {
             floor = Math.max(floor, assistClearance(jet.position.x, jet.position.z));
+          } else if (phase === "approach" && fmode === "DESTEK" && jet.position.z < -180) {
+            // The scripted final descends only as terrain and props permit.
+            floor = Math.max(floor, assistClearance(jet.position.x, jet.position.z, 12));
           }
           if (fmode !== "DESTEK" && !onDeck) floor = -10;
           jet.position.y = Math.max(floor, Math.min(220, jet.position.y + vRateS * dt));
@@ -34224,14 +34234,10 @@ var init_OutputPass = __esm({
           const { x, z } = jet.position;
           if (returnLeg === "final" && z >= -180) returnLeg = "outbound";
           if (returnLeg === "outbound" && Math.hypot(x, z - returnWaypointZ) <= 105) returnLeg = "final";
-          const lookAhead = Math.max(160, speed * 4);
-          const course = returnLeg === "outbound"
-            ? Math.atan2(x, z - returnWaypointZ)
-            : Math.PI - Math.atan2(x, lookAhead);
-          const delta = headingError(course);
+          const delta = headingError(recoveryCourse(x, z));
           const rate = Math.min(0.95, Math.max(0.35, 42 / Math.max(speed, 20)));
-          // A pilot input overrides assisted steering during recovery.
-          const turn = recoveryAssist() && Math.abs(sx) < 0.12
+          // Only a deliberate, currently held input overrides ASSIST.
+          const turn = recoveryAssist() && !recoverySteeringOverride()
             ? Math.max(-rate, Math.min(rate, delta * 1.8))
             : -sx * rate;
           headingA += turn * dt;
@@ -34344,7 +34350,7 @@ var init_OutputPass = __esm({
         cam.lookAt(jet.position.clone().add(new T.Vector3(0, 0, -30 * heading)));
       }
       drawRadar();
-      document.querySelector("#status").textContent = L("\u0130STANBUL \xB7 MARMARA \xB7 HIZ ") + Math.round(speed) + L(" \xB7 \u0130RT\u0130FA ") + Math.round(jet.position.y) + L(" \xB7 GAZ %") + Math.round(throttle * 100) + " \xB7 " + L(fmode) + " \xB7 " + { deck: L("Kalk\u0131\u015Fa haz\u0131r \xB7 G\xD6REV se\xE7, GAZ ver, KALKI\u015E"), roll: speed >= 45 ? L("STICK \xC7EK \xB7 HAVALAN") : L("G\xFCvertede h\u0131zlan\u0131yor \xB7 VR 45"), flight: speed < 22 ? L("\u26A0 STALL \xB7 GAZ VER") : L("U\xE7u\u015F \xB7 GER\u0130 D\xD6N ile yakla\u015F"), return: (LANG === "tr" ? "Gemiye d\xF6n\xFC\u015F \xB7 " : "Returning to carrier \xB7 ") + Math.round(Math.hypot(jet.position.x, jet.position.z)) + " m \xB7 " + (LANG === "tr" ? "Pist hizas\u0131n\u0131 bekle" : "Wait for alignment"), approach: L("H\u0130ZA ") + (Math.abs(jet.position.x) < 8 ? L("MERKEZDE \u2713") : jet.position.x < 0 ? L("SOLA KAY") : L("SA\u011EA KAY")) + L(" \xB7 HIZ ") + (speed <= 48 ? L("UYGUN \u2713") : L("\xC7OK Y\xDCKSEK \u26A0")) + " \xB7 " + (jet.position.y > 10 + Math.max(0, -jet.position.z - 130) * 0.055 + 18 ? L("\u26A0 Y\xDCKSEKS\u0130N \xB7 AL\xC7AL") : jet.position.z < -160 && jet.position.y < 10 + Math.max(0, -jet.position.z - 130) * 0.055 - 12 ? L("\u26A0 AL\xC7AKSIN \xB7 GAZ VER") : L("yava\u015F\xE7a al\xE7al")) + L(" \xB7 HAVA FREN\u0130 yava\u015Flat\u0131r, PAS GE\xC7 g\xFCvenli \xE7\u0131k\u0131\u015F"), rollout: brakeHeld ? L("FRENLEME (FREN bas\u0131l\u0131)") : L("Frenleme \xB7 FREN d\xFC\u011Fmesini bas\u0131l\u0131 tut"), landed: L("\u0130ni\u015F tamamland\u0131") + (lastGrade ? " \xB7 " + lastGrade : "") + (bestScore ? L(" \xB7 REKOR ") + bestScore : ""), crashed: L("KAZA \xB7 Yeniden kalk\u0131\u015F") }[phase] + (missionType === "ZAMAN" && (phase === "flight" || phase === "return" || phase === "roll" || phase === "approach") ? " \xB7 \u23F1 " + Math.max(0, Math.ceil(missionTime)) + " sn" : "") + " \xB7 FPS " + fpsShow;
+      document.querySelector("#status").textContent = L("\u0130STANBUL \xB7 MARMARA \xB7 HIZ ") + Math.round(speed) + L(" \xB7 \u0130RT\u0130FA ") + Math.round(jet.position.y) + L(" \xB7 GAZ %") + Math.round(throttle * 100) + " \xB7 " + L(fmode) + " \xB7 " + { deck: L("Kalk\u0131\u015Fa haz\u0131r \xB7 G\xD6REV se\xE7, GAZ ver, KALKI\u015E"), roll: speed >= 45 ? L("STICK \xC7EK \xB7 HAVALAN") : L("G\xFCvertede h\u0131zlan\u0131yor \xB7 VR 45"), flight: speed < 22 ? L("\u26A0 STALL \xB7 GAZ VER") : L("U\xE7u\u015F \xB7 GER\u0130 D\xD6N ile yakla\u015F"), return: (LANG === "tr" ? "Gemiye d\xF6n\xFC\u015F \xB7 " : "Returning to carrier \xB7 ") + Math.round(Math.hypot(jet.position.x, jet.position.z)) + " m \xB7 " + returnStatus(), approach: L("H\u0130ZA ") + (Math.abs(jet.position.x) < 8 ? L("MERKEZDE \u2713") : jet.position.x < 0 ? L("SOLA KAY") : L("SA\u011EA KAY")) + L(" \xB7 HIZ ") + (speed <= 48 ? L("UYGUN \u2713") : L("\xC7OK Y\xDCKSEK \u26A0")) + " \xB7 " + (jet.position.y > 10 + Math.max(0, -jet.position.z - 130) * 0.055 + 18 ? L("\u26A0 Y\xDCKSEKS\u0130N \xB7 AL\xC7AL") : jet.position.z < -160 && jet.position.y < 10 + Math.max(0, -jet.position.z - 130) * 0.055 - 12 ? L("\u26A0 AL\xC7AKSIN \xB7 GAZ VER") : L("yava\u015F\xE7a al\xE7al")) + L(" \xB7 HAVA FREN\u0130 yava\u015Flat\u0131r, PAS GE\xC7 g\xFCvenli \xE7\u0131k\u0131\u015F"), rollout: brakeHeld ? L("FRENLEME (FREN bas\u0131l\u0131)") : L("Frenleme \xB7 FREN d\xFC\u011Fmesini bas\u0131l\u0131 tut"), landed: L("\u0130ni\u015F tamamland\u0131") + (lastGrade ? " \xB7 " + lastGrade : "") + (bestScore ? L(" \xB7 REKOR ") + bestScore : ""), crashed: L("KAZA \xB7 Yeniden kalk\u0131\u015F") }[phase] + (missionType === "ZAMAN" && (phase === "flight" || phase === "return" || phase === "roll" || phase === "approach") ? " \xB7 \u23F1 " + Math.max(0, Math.ceil(missionTime)) + " sn" : "") + " \xB7 FPS " + fpsShow;
       for (let rotor of rotors) rotor.rotation.y += dt * 2;
       for (let c of crewAll) {
         c.p.position.x = c.x + Math.sin(now2 * 45e-5 + c.seed) * 2.2;
@@ -34363,8 +34369,11 @@ var init_OutputPass = __esm({
       returnCue.hidden = !showReturnCue;
       if (showReturnCue) {
         const { x, z } = jet.position;
-        returnArrow.style.transform = `rotate(${-headingError(Math.atan2(x, z))}rad)`;
-        returnDistance.textContent = `${LANG === "tr" ? "GEMİ" : "CARRIER"} · ${Math.round(Math.hypot(x, z))} m`;
+        returnArrow.style.transform = `rotate(${-headingError(recoveryCourse(x, z))}rad)`;
+        const cue = returnLeg === "outbound"
+          ? (LANG === "tr" ? "YAKLAŞMA NOKTASI" : "APPROACH POINT")
+          : (LANG === "tr" ? "PİST HİZASI" : "FINAL ALIGNMENT");
+        returnDistance.textContent = `${cue} · ${Math.round(Math.hypot(x, z))} m`;
       }
       alignBeam.visible = phase === "return" || phase === "approach";
       wDiv = sector === 4 ? 6 : 3;
@@ -35084,6 +35093,35 @@ var init_OutputPass = __esm({
     let carrierMusicBuffer = null;
     const isRecoveryMusicPhase = () => phase === "return" || phase === "approach" || phase === "rollout";
     let recoveryMusic = null, fadingRecovery = null;
+    let nativeRecoveryActive = false, nativeRecoveryFadeUntil = 0;
+    function updateNativeRecoveryMusic(now2) {
+      const audible = musicEnabled && soundOn && !paused;
+      if (isRecoveryMusicPhase()) {
+        nativeRecoveryFadeUntil = 0;
+        const level = audible ? (radioBusy || radioQueue.length > 0 ? 0.035 : 0.13) * 0.65 : 0;
+        if (!nativeRecoveryActive && audible) {
+          nativeRecoveryActive = true;
+          musicGainTarget = level;
+          nativeMusic.postMessage({action:"recovery", level});
+        } else if (musicGainTarget !== level) {
+          musicGainTarget = level;
+          nativeMusic.postMessage({action:"level", level});
+        }
+        return true;
+      }
+      if (nativeRecoveryActive) {
+        nativeRecoveryActive = false;
+        nativeRecoveryFadeUntil = now2 + (audible ? 340 : 0);
+        musicGainTarget = 0;
+        nativeMusic.postMessage({action:audible ? "recovery-end" : "level", level:0});
+      }
+      if (now2 >= nativeRecoveryFadeUntil) return false;
+      if (!audible) {
+        nativeRecoveryFadeUntil = 0;
+        nativeMusic.postMessage({action:"level", level:0});
+      }
+      return true;
+    }
     function holdRecoveryGain(param, time) {
       if (typeof param.cancelAndHoldAtTime === "function") param.cancelAndHoldAtTime(time);
       else {
@@ -35399,6 +35437,9 @@ var init_OutputPass = __esm({
         document.querySelector("#launch").textContent = L("GER\u0130 D\xD6N");
       } else if (phase === "flight") {
         phase = "return";
+        // Release carry-over input from the sortie. A new intentional
+        // stick gesture can take control immediately.
+        if (recoveryAssist()) release();
         flushRadio();
         turnTime = 0;
         turnSettle = 0;
@@ -35407,9 +35448,10 @@ var init_OutputPass = __esm({
         if (recoveryAssist()) jet.position.y = Math.max(35, jet.position.y);
         radio("Pilot: Sea Giant, Eagle One, two zero miles out, requesting Case One recovery.|Kule: Eagle One, Sea Giant. Case One approved. Report see me at one zero.|Pilot: Wilco, Eagle One.");
         document.querySelector("#launch").textContent = L("\u0130N\u0130\u015E TAKIMI");
+        musicDirector(performance.now());
       } else if (phase === "return") {
         if (!linedUpForApproach()) {
-          document.querySelector("#radioText").textContent = LANG === "tr" ? "Pist hizas\u0131na d\xF6n\xFC\u015F s\xFCr\xFCyor." : "Returning to runway alignment.";
+          document.querySelector("#radioText").textContent = returnStatus();
           return;
         }
         phase = "approach";
@@ -35726,6 +35768,19 @@ var init_OutputPass = __esm({
     const recoveryAssist = () => fmode === "DESTEK" && phase === "return";
     const headingError = (course) => Math.atan2(Math.sin(course - headingA), Math.cos(course - headingA));
     const linedUpForApproach = () => jet.position.z < -180 && Math.abs(jet.position.x) < 45 && Math.abs(headingError(Math.PI)) <= 0.35;
+    const recoverySteeringOverride = () => id !== null && Math.abs(jx) >= 0.22;
+    const recoveryCourse = (x, z) => returnLeg === "outbound"
+      ? Math.atan2(x, z - returnWaypointZ)
+      : Math.PI - Math.atan2(x, Math.max(160, speed * 4));
+    const returnStatus = () => {
+      if (fmode === "MANUEL") {
+        if (linedUpForApproach()) return LANG === "tr" ? "Hiza tamam · İniş takımı" : "Aligned · Press GEAR DOWN";
+        return LANG === "tr" ? "Oku izle veya DESTEK'i seç" : "Follow the arrow or select ASSIST";
+      }
+      if (recoverySteeringOverride()) return LANG === "tr" ? "Manuel yön · Destek için kolu bırak" : "Manual steering · Release stick for ASSIST";
+      if (returnLeg === "outbound") return LANG === "tr" ? "Yaklaşma noktasına dönülüyor" : "Turning to the approach point";
+      return LANG === "tr" ? "Pist hizası yakalanıyor" : "Aligning with the carrier";
+    };
     const canCombat = () => phase === "flight" && sector === 4 || returnCombat();
     const canFire = () => (phase === "flight" && sector >= 2) || returnCombat();
     const weaponsReady = () => launched && !paused && canFire() && turnTime <= 0 && turnSettle <= 0;
