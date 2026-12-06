@@ -24,8 +24,14 @@ for i in $(seq 1 120); do
   sleep 2
 done
 [[ "$(adb_device shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] || { tail -60 "$scratch/emulator.log"; exit 1; }
+adb_device shell settings put global device_provisioned 1
+adb_device shell settings put secure user_setup_complete 1
+adb_device shell settings put global window_animation_scale 0
+adb_device shell settings put global transition_animation_scale 0
+adb_device shell settings put global animator_duration_scale 0
 adb_device shell input keyevent KEYCODE_WAKEUP
 adb_device shell wm dismiss-keyguard
+adb_device shell input keyevent KEYCODE_MENU
 adb_device shell settings put system screen_off_timeout 1800000
 adb_device shell cmd connectivity airplane-mode enable
 adb_device shell svc wifi disable

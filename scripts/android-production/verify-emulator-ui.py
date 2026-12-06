@@ -27,19 +27,35 @@ def start():
 def await_node(text, budget=75):
     end = monotonic() + budget
     last = []
+    reason = ""
     while monotonic() < end:
         try:
-            adb("shell", "uiautomator", "dump", "--compressed", UI, timeout=12)
-            # XML is read with Android accessibility and no console credentials.
+            adb("shell", "rm", "-f", UI)
+            dumped = adb("shell", "uiautomator", "dump", UI, timeout=15)
+            if "dumped to:" not in dumped:
+                reason = dumped
+                sleep(1)
+                continue
             root = ET.fromstring(adb("exec-out", "cat", UI))
             last = [n.get("text", "") or n.get("content-desc", "") for n in root.iter("node")]
             for node in root.iter("node"):
                 if any(text.casefold() in node.get(attr, "").casefold() for attr in ("text", "content-desc")):
                     return node
-        except (ET.ParseError, subprocess.TimeoutExpired, RuntimeError):
-            pass
+        except (ET.ParseError, subprocess.TimeoutExpired, RuntimeError) as e:
+            reason = str(e)
         sleep(1)
-    raise AssertionError("Expected Android accessibility text not visible: " + text + "; visible=" + repr(last[:28]))
+    focus = adb("shell", "dumpsys", "window", required=False)
+    print("Synthetic emulator focus:", next((line.strip() for line in focus.splitlines()
+          if "mCurrentFocus" in line and PACKAGE in line), "Pulse Drift was not focused"), flush=True)
+    pid = adb("shell", "pidof", PACKAGE, required=False)
+    if pid and pid.split()[0].isdigit():
+        app_log = adb("logcat", "-d", "-t", "1500", "--pid=" + pid.split()[0], required=False)
+        relevant = [line for line in app_log.splitlines() if any(word in line for word in
+                    ("ERR_", "CONSOLE", "FATAL EXCEPTION", "net::", "chromium", "WebView"))]
+        print("Synthetic app diagnostics:", "\n".join(relevant[-18:]), flush=True)
+    else:
+        print("Pulse Drift process unavailable after Android start.", flush=True)
+    raise AssertionError("Expected Android text not visible: " + text + "; dump=" + reason + "; visible=" + repr(last[:28]))
 
 
 def locale(tag, label):
