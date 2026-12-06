@@ -32385,12 +32385,18 @@ var init_OutputPass = __esm({
       updateRecoveryMusic();
       if (!musicOn || !audio || (!nativeMusic && !musicGain)) return;
       const duck = radioBusy || radioQueue.length > 0;
-      const base = musicEnabled && soundOn && !paused && !recoveryAudio() ? sector === 4 ? 0.22 : 0.34 : 0;
+      // Keep the original flight bed muted until a departing recovery stem
+      // finishes fading: two copies of the same track must not overlap.
+      const base = musicEnabled && soundOn && !paused && !recoveryAudio() && !fadingRecovery ? sector === 4 ? 0.22 : 0.34 : 0;
       const level = duck ? base * 0.3 : base;
       if (musicGainTarget !== level) {
         musicGainTarget = level;
         if (nativeMusic) nativeMusic.postMessage({action:"level", level:level * 0.65});
-        else musicGain.gain.setTargetAtTime(level, audio.currentTime, duck ? 0.07 : 0.4);
+        else if (isRecoveryMusicPhase() && level === 0) {
+          const t = audio.currentTime;
+          holdRecoveryGain(musicGain.gain, t);
+          musicGain.gain.linearRampToValueAtTime(0, t + 0.12);
+        } else musicGain.gain.setTargetAtTime(level, audio.currentTime, duck ? 0.07 : 0.4);
       }
     }, audioStart = function(enableSound = false) {
       if (!audio) {
@@ -35143,7 +35149,8 @@ var init_OutputPass = __esm({
         };
         state.source = source;
         state.gain = gain;
-        source.start(0, 0);
+        // Let the existing native/Web Audio bed finish its 120 ms handoff.
+        source.start(context.currentTime + 0.13, 0);
         updateRecoveryMusic();
       }).catch(error => console.warn("Carrier Strike recovery music unavailable:", error.message));
     }
