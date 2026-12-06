@@ -21,24 +21,29 @@ button{padding:8px 10px!important;font-size:12px!important;border-radius:8px!imp
 #radarInfo{width:76px!important;top:122px!important;bottom:auto!important;right:10px!important;font-size:9px!important}
 #turnBtn{left:52px!important;bottom:204px!important}
 #pasBtn{left:52px!important;bottom:258px!important}
-#frenBtn{right:10px!important;bottom:156px!important}
-#fireBtn{right:10px!important;bottom:66px!important;min-width:76px;min-height:38px}
-#modeBtn{right:10px!important;bottom:110px!important;min-width:76px}
 #radar{right:104px!important}
 #radarInfo{right:104px!important}
 #sumEl{top:40px;font-size:12px;padding:6px 12px;line-height:1.35}
 #setPanel{top:84px;max-height:48vh}
 }
 
-#fireBtn{box-sizing:border-box!important;width:76px!important;height:76px!important;min-width:0!important;min-height:0!important;border-radius:50%!important;padding:4px!important;font-size:12px!important;right:16px!important;bottom:150px!important;touch-action:none}
-#modeBtn{right:104px!important;bottom:166px!important;min-width:68px!important;padding:10px!important}
-@media (orientation:landscape) and (max-height:600px){#fireBtn{width:72px!important;height:72px!important;right:14px!important;bottom:80px!important}#modeBtn{right:100px!important;bottom:98px!important}#frenBtn{right:14px!important;bottom:166px!important}}
+/* The landing and flight controls share one layout slot, never absolute overlays. */
+#phaseControls{position:fixed;z-index:10;right:max(12px,env(safe-area-inset-right));bottom:calc(150px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:flex-end;gap:5px;max-width:calc(100vw - 62px - env(safe-area-inset-left) - env(safe-area-inset-right));pointer-events:none}
+#phaseControls button{position:static;min-height:44px;max-width:100px;padding:4px 7px!important;font-size:11px!important;line-height:1.12;text-align:center;color:white;border:1px solid white;border-radius:10px;touch-action:none;pointer-events:auto}
+#phaseControls button[hidden]{display:none!important}
+#phaseControls #fireBtn{width:74px;height:56px;background:#8c2929}
+#phaseControls #modeBtn{min-width:62px;background:#173b50}
+#phaseControls #frenBtn{background:#7a4a12}
+#phaseControls #pasBtn{background:#8c2929}
+@media(orientation:landscape) and (max-height:600px){
+#phaseControls{right:max(108px,calc(96px + env(safe-area-inset-right)));bottom:calc(96px + env(safe-area-inset-bottom))}
+}
 @media(orientation:portrait){#radar{top:auto!important;bottom:calc(260px + env(safe-area-inset-bottom))!important;right:16px!important;width:100px!important;height:100px!important}#radarInfo{top:auto!important;bottom:calc(230px + env(safe-area-inset-bottom))!important;right:16px!important;width:120px!important;font-size:10px!important;line-height:1.15}}#careerBrief{font-size:11px;color:#d5f3b5;margin:3px 0}
 @media(orientation:landscape){
 #radar{top:44px!important;bottom:auto!important;right:10px!important;width:84px!important;height:84px!important}
 #radarInfo{top:160px!important;bottom:auto!important;right:10px!important;width:84px!important}
 }
-</style><div id="hud"><b>CARRIER STRIKE</b> <button id="setBtn" aria-label="Settings">&#9881;</button><div id="setPanel" style="display:none"></div><p id="radioText" style="color:#d5f3b5"></p><p id="status">3D motoru yükleniyor…</p><p id="audioStatus" role="status" hidden></p><button id="sound">SES AÇ</button> <button id="testSound">SES TESTİ</button> <button id="musicBtn">MÜZİK: AÇIK</button> <a href="./">Eski oyuna dön</a></div><div id="controls"><div id="stick"><div id="knob"></div></div><button id="mission" style="display:none">GÖREV: VURUŞ</button><button id="fmode">MOD: MANUEL</button><button id="camera">KAMERA: DIŞ</button><button id="gear">TAKIM: OTO</button><button id="launch">KALKIŞ</button></div><div id="thrWrap"><div id="thrFill"></div><span>GAZ</span></div><canvas id="radar" width="116" height="116" style="position:fixed;top:auto;bottom:calc(155px + env(safe-area-inset-bottom));right:112px;left:auto;transform:none;z-index:60;pointer-events:none;display:none"></canvas><div id="radarInfo" style="position:fixed;top:auto;bottom:calc(139px + env(safe-area-inset-bottom));right:112px;left:auto;transform:none;z-index:60;pointer-events:none;display:none;font:700 11px system-ui;color:#cfe8ff;text-shadow:0 1px 3px #000;white-space:nowrap"></div><div id="cockpit"></div><div id="sight" style="position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);width:92px;height:92px;border:2px solid rgba(120,255,140,.85);border-radius:50%;display:none;pointer-events:none;z-index:55"><div style="position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;background:#7dff8c;border-radius:50%"></div><div style="position:absolute;left:50%;top:6px;width:2px;height:22px;margin-left:-1px;background:#7dff8c"></div><div style="position:absolute;left:50%;bottom:6px;width:2px;height:22px;margin-left:-1px;background:#7dff8c"></div><div style="position:absolute;top:50%;left:6px;height:2px;width:22px;margin-top:-1px;background:#7dff8c"></div><div style="position:absolute;top:50%;right:6px;height:2px;width:22px;margin-top:-1px;background:#7dff8c"></div></div><div id="error">3D motoru yüklenemedi. İnternet bağlantısını veya WebGL desteğini kontrol et. <a href="./">Eski oyun</a></div><script>
+</style><div id="hud"><b>CARRIER STRIKE</b> <button id="setBtn" aria-label="Settings">&#9881;</button><div id="setPanel" style="display:none"></div><p id="radioText" style="color:#d5f3b5"></p><p id="status">3D motoru yükleniyor…</p><p id="audioStatus" role="status" hidden></p><button id="sound">SES AÇ</button> <button id="testSound">SES TESTİ</button> <button id="musicBtn">MÜZİK: AÇIK</button> <a href="./">Eski oyuna dön</a></div><div id="phaseControls" role="group" aria-label="Flight controls"></div><div id="controls"><div id="stick"><div id="knob"></div></div><button id="mission" style="display:none">GÖREV: VURUŞ</button><button id="fmode">MOD: MANUEL</button><button id="camera">KAMERA: DIŞ</button><button id="gear">TAKIM: OTO</button><button id="launch">KALKIŞ</button></div><div id="thrWrap"><div id="thrFill"></div><span>GAZ</span></div><canvas id="radar" width="116" height="116" style="position:fixed;top:auto;bottom:calc(155px + env(safe-area-inset-bottom));right:112px;left:auto;transform:none;z-index:60;pointer-events:none;display:none"></canvas><div id="radarInfo" style="position:fixed;top:auto;bottom:calc(139px + env(safe-area-inset-bottom));right:112px;left:auto;transform:none;z-index:60;pointer-events:none;display:none;font:700 11px system-ui;color:#cfe8ff;text-shadow:0 1px 3px #000;white-space:nowrap"></div><div id="cockpit"></div><div id="sight" style="position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);width:92px;height:92px;border:2px solid rgba(120,255,140,.85);border-radius:50%;display:none;pointer-events:none;z-index:55"><div style="position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;background:#7dff8c;border-radius:50%"></div><div style="position:absolute;left:50%;top:6px;width:2px;height:22px;margin-left:-1px;background:#7dff8c"></div><div style="position:absolute;left:50%;bottom:6px;width:2px;height:22px;margin-left:-1px;background:#7dff8c"></div><div style="position:absolute;top:50%;left:6px;height:2px;width:22px;margin-top:-1px;background:#7dff8c"></div><div style="position:absolute;top:50%;right:6px;height:2px;width:22px;margin-top:-1px;background:#7dff8c"></div></div><div id="error">3D motoru yüklenemedi. İnternet bağlantısını veya WebGL desteğini kontrol et. <a href="./">Eski oyun</a></div><script>
 function fail(e){document.querySelector('#error').style.display='block';document.querySelector('#error').style.zIndex=10;document.querySelector('#status').textContent=(navigator.language||'en').toLowerCase().startsWith('tr')?'3D başlatılamadı':'3D failed to start';document.querySelector('#error').prepend(document.createTextNode(String(e)+' — '))}
 let renderBootTimer=setTimeout(()=>{window.renderBootExpired=true;fail(new Error((navigator.language||'en').toLowerCase().startsWith('tr')?'Motor yükleme zaman aşımı':'Engine loading timeout'))},12000);
 </script><script type="module">var __defProp = Object.defineProperty;
@@ -33410,7 +33415,6 @@ var init_OutputPass = __esm({
         effects.push(smoke ? { m, v: new T.Vector3((Math.random() - 0.5) * 9, 10 + Math.random() * 8, (Math.random() - 0.5) * 9), life: 2.2, max: 2.2, kind: "smoke", size: 1.2 } : { m, v: new T.Vector3((Math.random() - 0.5) * 34, Math.random() * 24, (Math.random() - 0.5) * 34), life: 1.2, max: 1.2 });
       }
     }, updateLock = function() {
-      modeBtn.style.display = phase === "flight" || returnCombat() ? "block" : "none";
       airCue.style.display = "none";
       if (!weaponsReady()) {
         locked = null;
@@ -34382,9 +34386,7 @@ var init_OutputPass = __esm({
       for (let { arm, k } of crew) arm.rotation.z = k * (0.7 + 0.55 * Math.sin(now2 * 3e-3));
       turnBtn.style.display = phase === "flight" && sector === 4 ? "block" : "none";
       missionBtn.style.display = phase === "deck" || phase === "landed" || phase === "crashed" ? "" : "none";
-      frenBtn.style.display = phase === "return" || phase === "approach" || phase === "rollout" ? "block" : "none";
-      frenBtn.textContent = phase !== "rollout" ? L("HAVA FREN\u0130") : L("FREN");
-      pasBtn.style.display = phase === "approach" || phase === "return" ? "block" : "none";
+      updatePhaseControls();
       thrWrap.style.opacity = fmode === "DESTEK" && (phase === "roll" || phase === "approach" || recoveryAssist()) ? 0.45 : 1;
       if (phase === "flight") {
         let z = jet.position.z;
@@ -34408,7 +34410,6 @@ var init_OutputPass = __esm({
         // No automatic U-turn, heading lock or terrain teleport in either flight mode.
       }
       document.querySelector("#testSound").style.display = launched ? "none" : "";
-      fireBtn.style.display = phase === "flight" || returnCombat() ? "block" : "none";
       if (sightEl) sightEl.style.display = view === 1 && (phase === "flight" || phase === "return") ? "block" : "none";
       if (launched && ["flight", "return", "approach"].includes(phase)) {
         let p2 = jet.position, z = p2.z + 1450, onDeck = phase === "approach" && Math.abs(p2.x) < 30 && p2.z > -130 && p2.z < 130;
@@ -34854,9 +34855,18 @@ var init_OutputPass = __esm({
     fc.fill();
     const flagTex = new T.CanvasTexture(flagCanvas);
     flagTex.colorSpace = T.SRGBColorSpace;
-    const flagMat = new T.MeshBasicMaterial({ map: flagTex, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 });
-    const flag = mesh(jet, new T.PlaneGeometry(2.6, 1.73), flagMat, 0, 1.18, 0.4);
-    flag.rotation.x = -Math.PI / 2;
+    // The carrier/landmark flags keep their existing texture. The jet wears only
+    // a circular marking centered on each outward-facing vertical tail.
+    const roundelCanvas = document.createElement("canvas");
+    roundelCanvas.width = roundelCanvas.height = 256;
+    const rc = roundelCanvas.getContext("2d");
+    rc.fillStyle = "#e30a17";
+    rc.fillRect(0, 0, 256, 256);
+    rc.drawImage(flagCanvas, 120, 45, 390, 310, 0, 26, 256, 204);
+    const roundelTex = new T.CanvasTexture(roundelCanvas);
+    roundelTex.colorSpace = T.SRGBColorSpace;
+    const roundelMat = new T.MeshBasicMaterial({ map: roundelTex, side: T.FrontSide });
+    const roundelGeometry = new T.CircleGeometry(0.65, 32);
     const towerFlagGeo = new T.PlaneGeometry(3.6, 2.4, 18, 8);
     const towerFlag = mesh(maiden, towerFlagGeo, new T.MeshBasicMaterial({ map: flagTex, side: T.DoubleSide }), 1.8, 33.2, 0);
     towerFlag.frustumCulled = false;
@@ -34869,6 +34879,18 @@ var init_OutputPass = __esm({
       fin.setIndex([0, 1, 2, 0, 2, 3]);
       fin.computeVertexNormals();
       mesh(jet, fin, skin, 0, 0, 0);
+      const finRoot = new T.Vector3(k * 1, 0.6, 3);
+      const finFront = new T.Vector3(k * 1.9, 3.15, 4.1);
+      const finBack = new T.Vector3(k * 2, 3.15, 5.6);
+      const normal = finFront.clone().sub(finRoot).cross(finBack.clone().sub(finRoot)).normalize().multiplyScalar(k);
+      const right = new T.Vector3(0, 1, 0).cross(normal).normalize();
+      const up = normal.clone().cross(right).normalize();
+      const center = finRoot.clone().lerp(finFront, 0.56);
+      center.z = 4.62;
+      center.x += k * (center.z - (3 + 1.1 * 0.56)) / 15;
+      const roundel = mesh(jet, roundelGeometry, roundelMat, 0, 0, 0);
+      roundel.position.copy(center.addScaledVector(normal, 0.025));
+      roundel.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(right, up, normal));
       let intake = box(jet, k * 1.42, -0.18, -2.5, 0.75, 0.65, 1.7, edge);
       intake.rotation.y = k * 0.16;
       let dsi = mesh(jet, new T.SphereGeometry(1, 18, 12), skin, k * 1.52, 0.02, -3.15);
@@ -35350,11 +35372,13 @@ var init_OutputPass = __esm({
       if (e.key === "s" || e.key === "S") throttle = Math.max(0, throttle - 0.08);
       thrFill.style.height = throttle * 100 + "%";
     });
+    const phaseControls = document.querySelector("#phaseControls");
+    const gearBtn = document.querySelector("#gear");
     const frenBtn = document.createElement("button");
     frenBtn.id = "frenBtn";
     frenBtn.textContent = L("FREN");
-    frenBtn.style.cssText = "position:fixed;right:18px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:10;background:#7a4a12;color:white;padding:16px;border:1px solid white;border-radius:12px;font-weight:bold;display:none";
-    document.body.appendChild(frenBtn);
+    frenBtn.hidden = true;
+    phaseControls.appendChild(frenBtn);
     frenBtn.onpointerdown = (e) => {
       e.preventDefault();
       brakeHeld = true;
@@ -35590,16 +35614,16 @@ var init_OutputPass = __esm({
     const fireBtn = document.createElement("button");
     fireBtn.id = "fireBtn";
     fireBtn.textContent = L("ATE\u015E");
-    fireBtn.style.cssText = "position:fixed;right:18px;bottom:245px;z-index:10;background:#8c2929;color:white;padding:16px;border:1px solid white;border-radius:12px;font-weight:bold";
-    document.body.appendChild(fireBtn);
+    fireBtn.hidden = true;
+    phaseControls.appendChild(fireBtn);
     let nextBattleSnd = 0, warGain = null;
     let lastGH = 0;
     let weapon = "MISSILE", locked = null;
     const modeBtn = document.createElement("button");
     modeBtn.id = "modeBtn";
-    modeBtn.style.cssText = "position:fixed;right:18px;bottom:315px;z-index:10;padding:12px;border-radius:10px;background:#173b50;color:white;border:1px solid white";
     modeBtn.textContent = L("F\xDCZE");
-    document.body.appendChild(modeBtn);
+    modeBtn.hidden = true;
+    phaseControls.appendChild(modeBtn);
     modeBtn.onclick = () => {
       weapon = weapon === "MISSILE" ? "GUN" : "MISSILE";
       modeBtn.textContent = weapon === "MISSILE" ? L("F\xDCZE") : L("MAK\u0130NEL\u0130");
@@ -35699,11 +35723,28 @@ var init_OutputPass = __esm({
     const pasBtn = document.createElement("button");
     pasBtn.id = "pasBtn";
     pasBtn.textContent = L("PAS GE\xC7");
-    pasBtn.style.cssText = "position:fixed;left:58px;bottom:calc(255px + env(safe-area-inset-bottom));z-index:10;padding:12px;border-radius:10px;background:#8c2929;color:white;border:1px solid white;font-weight:bold;display:none";
-    document.body.appendChild(pasBtn);
+    pasBtn.hidden = true;
+    phaseControls.appendChild(pasBtn);
     pasBtn.onclick = () => {
       if (phase === "approach" || phase === "return") goAround(true);
     };
+    phaseControls.appendChild(gearBtn);
+    let controlsPhase = null;
+    const updatePhaseControls = () => {
+      if (controlsPhase === phase) return;
+      controlsPhase = phase;
+      const outbound = phase === "flight";
+      const landing = phase === "return" || phase === "approach";
+      const braking = landing || phase === "rollout";
+      fireBtn.hidden = modeBtn.hidden = !outbound;
+      gearBtn.hidden = !landing;
+      frenBtn.hidden = !braking;
+      pasBtn.hidden = !landing;
+      frenBtn.textContent = phase === "rollout" ? L("FREN") : L("HAVA FRENİ");
+      if (!outbound) fireHeld = false;
+      if (!braking) brakeHeld = false;
+    };
+    updatePhaseControls();
     let collisionCause = false;
     const obstacleBounds = [];
     for (let grp of [base, ortakoy, maiden, land]) addBounds(grp);

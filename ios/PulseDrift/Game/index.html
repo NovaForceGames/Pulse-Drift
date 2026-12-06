@@ -1507,19 +1507,6 @@ if(!ob.hit&&prev<py && ob.y>=py){ob.hit=true;if(ob.lane===state.lane){if(ob.kind
     ctx.moveTo(-r*.4,-r*.05);ctx.lineTo(-r*1.45,r*.55);
     ctx.moveTo(r*.4,-r*.05);ctx.lineTo(r*1.45,r*.55);
     ctx.moveTo(0,-r*.15);ctx.lineTo(0,r*1.05);ctx.stroke();
-    // Turkish flag band across the fuselage, behind the canopy.
-    ctx.save();
-    ctx.translate(0,r*.38);
-    ctx.fillStyle='#df182e';ctx.fillRect(-r*.60,-r*.23,r*1.20,r*.46);
-    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(-r*.16,0,r*.16,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle='#df182e';ctx.beginPath();ctx.arc(-r*.10,-r*.027,r*.128,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle='#fff';ctx.beginPath();
-    for(let k=0;k<10;k++){
-      const a=-Math.PI+k*Math.PI/5,rad=r*(k%2?.040:.091);
-      const px=r*.10+Math.cos(a)*rad,py=Math.sin(a)*rad;
-      if(k)ctx.lineTo(px,py);else ctx.moveTo(px,py);
-    }
-    ctx.closePath();ctx.fill();ctx.restore();
     // Engine nozzle.
     ctx.fillStyle='#141a20';ctx.beginPath();ctx.ellipse(0,r*1.33,r*.17,r*.085,0,0,Math.PI*2);ctx.fill();
     ctx.strokeStyle='#9fb0bf';ctx.lineWidth=.9;ctx.stroke();
