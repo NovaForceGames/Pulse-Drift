@@ -34489,6 +34489,7 @@ var init_OutputPass = __esm({
         }
       }
       updateFinale(now2);
+      updateLandingLook(dt);
       if (bloom.enabled) composer.render(dt);
       else renderer.render(scene, cam);
       requestAnimationFrame(frame);
@@ -35785,6 +35786,138 @@ var init_OutputPass = __esm({
     finaleStyle.textContent += ' body.cs-finale #pause{visibility:hidden!important} #csFinalPanel[data-done="1"]{top:8px!important;bottom:8px!important;transform:none!important;max-height:none!important;width:min(280px,42vw)!important;padding:8px 10px!important;font-size:12px;line-height:1.25;overscroll-behavior:contain} #csFinalPanel[data-done="1"] h2{font-size:16px;margin:4px 0} #csFinalPanel[data-done="1"] p{margin:5px 0} #csFinalPanel[data-done="1"] button{padding:5px!important;margin:4px 0 0!important;font-size:11px!important} #csFinalPanel[data-done="1"] hr{margin:5px 0} @media(orientation:portrait){#csFinalPanel[data-done="1"]{top:auto!important;bottom:8px!important;left:8px!important;right:8px!important;width:auto!important;max-height:48dvh!important}}';
     document.head.appendChild(finaleStyle);
     const panelNormal = finalPanel.style.cssText;
+
+    // Presentation-only view: the landing cinematic and debrief keep ticking.
+    const landingLookStyle = document.createElement("style");
+    landingLookStyle.textContent = `
+      #landingLookHUD { position:fixed; z-index:91; left:max(12px,env(safe-area-inset-left)); bottom:max(16px,env(safe-area-inset-bottom)); pointer-events:none }
+      #landingLookHint,#landingLookReset { color:#fff; background:#132c41ee; border:1px solid #9ebacb; border-radius:10px; padding:8px 12px; font:600 13px system-ui }
+      #landingLookReset { pointer-events:auto; min-height:44px }
+      #landingLookHUD[hidden],#landingLookHint[hidden],#landingLookReset[hidden] { display:none!important }
+      canvas.landing-look { cursor:grab }
+      canvas.landing-look.is-grabbing { cursor:grabbing }
+      @media (orientation:portrait) { #landingLookHUD { top:max(28dvh,calc(env(safe-area-inset-top) + 90px)); bottom:auto } }
+    `;
+    document.head.appendChild(landingLookStyle);
+    const landingLookHUD = document.createElement("div");
+    landingLookHUD.id = "landingLookHUD";
+    landingLookHUD.hidden = true;
+    const landingLookHint = document.createElement("span");
+    landingLookHint.id = "landingLookHint";
+    landingLookHint.textContent = LANG === "tr" ? "Çevreye bakmak için sürükle" : "Drag to look around";
+    const landingLookReset = document.createElement("button");
+    landingLookReset.id = "landingLookReset";
+    landingLookReset.type = "button";
+    landingLookReset.textContent = LANG === "tr" ? "Normal görünüm" : "Normal view";
+    landingLookReset.hidden = true;
+    landingLookHUD.append(landingLookHint, landingLookReset);
+    document.body.appendChild(landingLookHUD);
+
+    const landingCanvas = renderer.domElement;
+    const orbitPos = new T.Vector3(), orbitQuat = new T.Quaternion();
+    const normalPos = new T.Vector3(), normalQuat = new T.Quaternion();
+    const orbitLift = 2;
+    const minOrbitPitch = T.MathUtils.degToRad(4), maxOrbitPitch = T.MathUtils.degToRad(68);
+    const orbitPitch = (angle) => T.MathUtils.clamp(angle, minOrbitPitch, maxOrbitPitch);
+    const canLandingLook = () => !paused && !launched && speed === 0 && safeLanding();
+    let orbitReady = false, orbitActive = false, orbitEnter = 0, orbitReturn = 0;
+    let orbitPointer = null, orbitX = 0, orbitY = 0, orbitYaw = 0, orbitElevation = 0;
+    let goalYaw = 0, goalElevation = 0, orbitRadius = 25;
+    function releaseLandingLook(event) {
+      if (orbitPointer === null || (event?.pointerId !== undefined && event.pointerId !== orbitPointer)) return;
+      const id = orbitPointer;
+      orbitPointer = null;
+      landingCanvas.classList.remove("is-grabbing");
+      if (landingCanvas.hasPointerCapture(id)) landingCanvas.releasePointerCapture(id);
+    }
+    landingCanvas.addEventListener("pointerdown", (event) => {
+      if (!canLandingLook() || orbitPointer !== null || !event.isPrimary || event.button !== 0) return;
+      orbitPointer = event.pointerId;
+      orbitX = event.clientX;
+      orbitY = event.clientY;
+      landingCanvas.setPointerCapture(orbitPointer);
+      landingCanvas.classList.add("is-grabbing");
+    });
+    landingCanvas.addEventListener("pointermove", (event) => {
+      if (event.pointerId !== orbitPointer || !canLandingLook()) return;
+      const dx = event.clientX - orbitX, dy = event.clientY - orbitY;
+      if (!dx && !dy) return;
+      if (!orbitActive) {
+        const x = cam.position.x - jet.position.x, z = cam.position.z - jet.position.z;
+        const y = cam.position.y - jet.position.y - orbitLift;
+        orbitRadius = Math.max(18, Math.hypot(x, y, z));
+        orbitYaw = goalYaw = Math.atan2(z, x);
+        orbitElevation = goalElevation = orbitPitch(Math.atan2(y, Math.hypot(x, z)));
+        normalPos.copy(cam.position);
+        normalQuat.copy(cam.quaternion);
+        orbitActive = true;
+        orbitEnter = 1;
+        orbitReturn = 0;
+        landingLookHint.hidden = true;
+        landingLookReset.hidden = false;
+      }
+      orbitX = event.clientX;
+      orbitY = event.clientY;
+      // Accumulate yaw without a seam, so damping crosses ±180° naturally.
+      goalYaw -= dx * 0.012;
+      goalElevation = orbitPitch(goalElevation + dy * 0.009);
+    });
+    for (const kind of ["pointerup", "pointercancel", "lostpointercapture"]) landingCanvas.addEventListener(kind, releaseLandingLook);
+    window.addEventListener("blur", releaseLandingLook);
+    window.addEventListener("pagehide", releaseLandingLook);
+    document.addEventListener("visibilitychange", releaseLandingLook);
+    landingLookReset.addEventListener("click", () => {
+      releaseLandingLook();
+      if (!orbitActive) return;
+      orbitActive = false;
+      orbitReturn = 1;
+      landingLookReset.hidden = true;
+      landingLookHint.hidden = false;
+    });
+    function updateLandingLook(dt) {
+      const ready = canLandingLook();
+      if (ready !== orbitReady) {
+        orbitReady = ready;
+        landingLookHUD.hidden = !ready;
+        landingCanvas.classList.toggle("landing-look", ready);
+        if (!ready) {
+          releaseLandingLook();
+          orbitActive = false;
+          orbitReturn = 0;
+          landingLookHint.hidden = false;
+          landingLookReset.hidden = true;
+        }
+      }
+      if (!ready) return;
+      if (orbitActive) {
+        const weight = 1 - Math.exp(-Math.max(0, dt) * 13);
+        orbitYaw += (goalYaw - orbitYaw) * weight;
+        orbitElevation += (goalElevation - orbitElevation) * weight;
+        const horizontal = Math.cos(orbitElevation) * orbitRadius;
+        const x = jet.position.x + Math.cos(orbitYaw) * horizontal;
+        const z = jet.position.z + Math.sin(orbitYaw) * horizontal;
+        const y = jet.position.y + orbitLift + Math.sin(orbitElevation) * orbitRadius;
+        cam.position.set(x, y, z);
+        cam.lookAt(jet.position.x, jet.position.y + orbitLift, jet.position.z);
+        if (orbitEnter > 0.005) {
+          orbitEnter *= 1 - weight;
+          cam.position.lerp(normalPos, orbitEnter);
+          cam.quaternion.slerp(normalQuat, orbitEnter);
+        }
+        orbitPos.copy(cam.position);
+        orbitQuat.copy(cam.quaternion);
+      } else if (orbitReturn > 0.005) {
+        // Blend to the current cinematic pose, not a frozen point on its path.
+        orbitReturn *= Math.exp(-Math.max(0, dt) * 11);
+        normalPos.copy(cam.position);
+        normalQuat.copy(cam.quaternion);
+        cam.position.copy(orbitPos).lerp(normalPos, 1 - orbitReturn);
+        cam.quaternion.copy(orbitQuat).slerp(normalQuat, 1 - orbitReturn);
+      } else {
+        orbitReturn = 0;
+      }
+    }
+
     const welcomeCrew = makePilot(5399372, 14990389, 15328471);
     welcomeCrew.visible = false;
     let crashAt = 0;
