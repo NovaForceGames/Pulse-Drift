@@ -40,3 +40,16 @@ jobs:
           curl -fL --retry 2 -o "$RUNNER_TEMP/bundletool.jar" https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
           printf 'a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  %s\n' "$RUNNER_TEMP/bundletool.jar" | sha256sum -c -
           python3 scripts/android-production/verify-bundle.py android-production/app/build/outputs/bundle/release/app-release.aab --bundletool "$RUNNER_TEMP/bundletool.jar"
+      - name: Encrypt unsigned QA bundle for private handoff
+        run: |
+          openssl cms -encrypt -binary -aes-256-gcm \
+            -in android-production/app/build/outputs/bundle/release/app-release.aab \
+            -out "$RUNNER_TEMP/Pulse-Drift-1.1-QA.aab.cms" -outform DER \
+            scripts/android-production/qa-artifact-recipient.pem
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pulse-drift-1.1-unsigned-qa-encrypted
+          path: ${{ runner.temp }}/Pulse-Drift-1.1-QA.aab.cms
+          if-no-files-found: error
+          retention-days: 5
+          compression-level: 0

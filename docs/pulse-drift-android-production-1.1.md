@@ -45,7 +45,9 @@ python3 scripts/android-production/verify-bundle.py \
 
 Only Muse uploads the signed artifact to the production release after the
 owner's approval. The isolated CI workflow compiles and validates the unsigned
-candidate; it includes no signing credentials, publishing step, or hosted AAB.
+candidate. The only short-lived workflow artifact is encrypted for private
+handoff with a transport public certificate (not the Play signing key). It
+contains no signing credentials or publishing step.
 
 ## QA before the production application
 
