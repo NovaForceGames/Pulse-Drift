@@ -13,9 +13,18 @@ export PATH="$sdk/platform-tools:$sdk/emulator:$PATH"
 scratch=$(mktemp -d "$RUNNER_TEMP/pulse-device-qa.XXXXXX")
 export ANDROID_AVD_HOME="$scratch/avd"
 mkdir -p "$ANDROID_AVD_HOME"
-trap 'adb -P 5037 -s emulator-5574 emu kill >/dev/null 2>&1 || true; rm -rf -- "$scratch"' EXIT
+cleanup(){
+  rc=$?
+  if ((rc)); then
+    adb devices -l || true
+    if [[ -f "$scratch/emulator.log" ]]; then tail -90 "$scratch/emulator.log"; fi
+  fi
+  adb -s emulator-5574 emu kill >/dev/null 2>&1 || true
+  rm -rf -- "$scratch"
+}
+trap cleanup EXIT
 printf 'no\n' | "$(dirname "$sdkmanager")/avdmanager" create avd --name pulse-drift-qa   --package 'system-images;android-35;google_apis;x86_64' --device pixel_2 --force
-emulator @pulse-drift-qa -port 5574 -no-window -no-snapshot -no-boot-anim -noaudio   -gpu swiftshader_indirect -accel on -memory 2048 >"$scratch/emulator.log" 2>&1 &
+emulator @pulse-drift-qa -port 5574 -no-window -no-snapshot -no-boot-anim -noaudio   -gpu software -feature -Vulkan -accel on -cores 2 -memory 3072 >"$scratch/emulator.log" 2>&1 &
 device=emulator-5574
 adb_device(){ adb -s "$device" "$@"; }
 timeout 120 adb -s "$device" wait-for-device

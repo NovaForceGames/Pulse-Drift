@@ -15,7 +15,10 @@ def adb(*args, timeout=20, required=True):
     response = subprocess.run(["adb", "-s", SERIAL, *args], text=True,
                               capture_output=True, timeout=timeout)
     if required and response.returncode:
-        raise RuntimeError(response.stderr.strip() or response.stdout.strip())
+        failure = response.stderr.strip() or response.stdout.strip()
+        if "device '" + SERIAL + "' not found" in failure:
+            raise ConnectionError("Android emulator disconnected during the device test.")
+        raise RuntimeError(failure)
     return response.stdout.strip()
 
 
