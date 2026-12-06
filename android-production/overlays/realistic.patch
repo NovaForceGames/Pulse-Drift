@@ -1,0 +1,205 @@
+--- a/carrier-strike/realistic.html
++++ b/carrier-strike/realistic.html
+@@ -1,4 +1,4 @@
+-<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Carrier Strike 1.45</title><style> *{box-sizing:border-box}body{margin:0;background:#172b3b;color:white;font:14px system-ui;overflow:hidden;overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}canvas{display:block;touch-action:none;position:fixed;inset:0}#hud{position:fixed;top:16px;left:16px;right:16px;pointer-events:auto;text-shadow:0 2px 4px black;z-index:6}#controls{position:fixed;z-index:6;bottom:max(18px,env(safe-area-inset-bottom));left:18px;right:18px;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}#stick{flex-shrink:0;width:116px;height:116px;border:2px solid #bde4ed;border-radius:50%;background:#102e4488;position:relative;touch-action:none}#knob{position:absolute;left:50%;top:50%;width:44px;height:44px;background:#bde4ed;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}button,a{background:#173d50;color:white;border:1px solid #a7d8e7;padding:12px;border-radius:10px;font: bold 14px system-ui;text-decoration:none}#error{position:fixed;inset:20%;display:none;background:#182c40;padding:20px}#thrWrap{position:fixed;left:max(18px,env(safe-area-inset-left));right:auto;bottom:calc(150px + env(safe-area-inset-bottom));width:26px;height:150px;border:2px solid #bde4ed;border-radius:13px;background:#102e4488;z-index:10;touch-action:none}#thrFill{position:absolute;left:0;right:0;bottom:0;height:0%;background:#e2b52d;border-radius:0 0 11px 11px;pointer-events:none}#thrWrap span{position:absolute;top:-22px;left:50%;transform:translateX(-50%);font:bold 11px system-ui;color:#bde4ed;pointer-events:none}#cockpit{position:fixed;inset:0;pointer-events:none;z-index:5;display:none;border:26px solid rgba(10,16,20,.92);border-radius:38px;box-shadow:inset 0 0 90px rgba(0,0,0,.75)}#cockpit:before{content:'✛';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:#8dff85;font-size:22px;text-shadow:0 0 6px #000}#cockpit:after{content:'KOKPİT · EAGLE ONE';position:absolute;left:50%;bottom:34px;transform:translateX(-50%);color:#8dff85;font:bold 12px system-ui;letter-spacing:2px}@media (max-width:700px){#stick{width:96px;height:96px}button{padding:9px;font-size:12px}#hud{font-size:12px}}@media (max-height:500px){#thrWrap{height:104px;bottom:calc(120px + env(safe-area-inset-bottom))}#hud p{margin:2px 0}}#radar{width:100px;height:100px}#radarInfo{width:100px;text-align:center;white-space:normal!important;font-size:10px!important;line-height:1.15}
++<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Carrier Strike | Pulse Drift</title><script src="../android-platform.js"></script><style> *{box-sizing:border-box}body{margin:0;background:#172b3b;color:white;font:14px system-ui;overflow:hidden;overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}canvas{display:block;touch-action:none;position:fixed;inset:0}#hud{position:fixed;top:16px;left:16px;right:16px;pointer-events:auto;text-shadow:0 2px 4px black;z-index:6}#controls{position:fixed;z-index:6;bottom:max(18px,env(safe-area-inset-bottom));left:18px;right:18px;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}#stick{flex-shrink:0;width:116px;height:116px;border:2px solid #bde4ed;border-radius:50%;background:#102e4488;position:relative;touch-action:none}#knob{position:absolute;left:50%;top:50%;width:44px;height:44px;background:#bde4ed;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}button,a{background:#173d50;color:white;border:1px solid #a7d8e7;padding:12px;border-radius:10px;font: bold 14px system-ui;text-decoration:none}#error{position:fixed;inset:20%;display:none;background:#182c40;padding:20px}#thrWrap{position:fixed;left:max(18px,env(safe-area-inset-left));right:auto;bottom:calc(150px + env(safe-area-inset-bottom));width:26px;height:150px;border:2px solid #bde4ed;border-radius:13px;background:#102e4488;z-index:10;touch-action:none}#thrFill{position:absolute;left:0;right:0;bottom:0;height:0%;background:#e2b52d;border-radius:0 0 11px 11px;pointer-events:none}#thrWrap span{position:absolute;top:-22px;left:50%;transform:translateX(-50%);font:bold 11px system-ui;color:#bde4ed;pointer-events:none}#cockpit{position:fixed;inset:0;pointer-events:none;z-index:5;display:none;border:26px solid rgba(10,16,20,.92);border-radius:38px;box-shadow:inset 0 0 90px rgba(0,0,0,.75)}#cockpit:before{content:'✛';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:#8dff85;font-size:22px;text-shadow:0 0 6px #000}#cockpit:after{content:'KOKPİT · EAGLE ONE';position:absolute;left:50%;bottom:34px;transform:translateX(-50%);color:#8dff85;font:bold 12px system-ui;letter-spacing:2px}@media (max-width:700px){#stick{width:96px;height:96px}button{padding:9px;font-size:12px}#hud{font-size:12px}}@media (max-height:500px){#thrWrap{height:104px;bottom:calc(120px + env(safe-area-inset-bottom))}#hud p{margin:2px 0}}#radar{width:100px;height:100px}#radarInfo{width:100px;text-align:center;white-space:normal!important;font-size:10px!important;line-height:1.15}
+ @media(max-height:500px){#radar{width:76px;height:76px;bottom:calc(100px + env(safe-area-inset-bottom))!important;right:100px!important}#radarInfo{width:76px;bottom:calc(76px + env(safe-area-inset-bottom))!important;right:100px!important}#thrWrap{left: max(18px,env(safe-area-inset-left));height:86px;bottom:calc(115px + env(safe-area-inset-bottom))}}
+ #radioText{font-size:12px;max-width:92%;background:rgba(8,18,28,.45);padding:3px 8px;border-radius:6px;display:inline-block;line-height:1.3}
+ #radioText:empty,body.radio-hidden #radioText{display:none!important}#radioText{font-size:10px;max-width:48%;pointer-events:none}
+@@ -38,9 +38,21 @@
+ #radar{top:44px!important;bottom:auto!important;right:10px!important;width:84px!important;height:84px!important}
+ #radarInfo{top:160px!important;bottom:auto!important;right:10px!important;width:84px!important}
+ }
+-</style><div id="hud"><b>CARRIER STRIKE</b> <button id="setBtn" aria-label="Settings">&#9881;</button><div id="setPanel" style="display:none"></div><p id="radioText" style="color:#d5f3b5"></p><p id="status">3D motoru yükleniyor…</p><p id="audioStatus" role="status" hidden></p><button id="sound">SES AÇ</button> <button id="testSound">SES TESTİ</button> <button id="musicBtn">MÜZİK: AÇIK</button> <a href="./">Eski oyuna dön</a></div><div id="controls"><div id="stick"><div id="knob"></div></div><button id="mission" style="display:none">GÖREV: VURUŞ</button><button id="fmode">MOD: MANUEL</button><button id="camera">KAMERA: DIŞ</button><button id="gear">TAKIM: OTO</button><button id="launch">KALKIŞ</button></div><div id="thrWrap"><div id="thrFill"></div><span>GAZ</span></div><canvas id="radar" width="116" height="116" style="position:fixed;top:auto;bottom:calc(155px + env(safe-area-inset-bottom));right:112px;left:auto;transform:none;z-index:60;pointer-events:none;display:none"></canvas><div id="radarInfo" style="position:fixed;top:auto;bottom:calc(139px + env(safe-area-inset-bottom));right:112px;left:auto;transform:none;z-index:60;pointer-events:none;display:none;font:700 11px system-ui;color:#cfe8ff;text-shadow:0 1px 3px #000;white-space:nowrap"></div><div id="cockpit"></div><div id="sight" style="position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);width:92px;height:92px;border:2px solid rgba(120,255,140,.85);border-radius:50%;display:none;pointer-events:none;z-index:55"><div style="position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;background:#7dff8c;border-radius:50%"></div><div style="position:absolute;left:50%;top:6px;width:2px;height:22px;margin-left:-1px;background:#7dff8c"></div><div style="position:absolute;left:50%;bottom:6px;width:2px;height:22px;margin-left:-1px;background:#7dff8c"></div><div style="position:absolute;top:50%;left:6px;height:2px;width:22px;margin-top:-1px;background:#7dff8c"></div><div style="position:absolute;top:50%;right:6px;height:2px;width:22px;margin-top:-1px;background:#7dff8c"></div></div><div id="error">3D motoru yüklenemedi. İnternet bağlantısını veya WebGL desteğini kontrol et. <a href="./">Eski oyun</a></div><script>
+-function fail(e){document.querySelector('#error').style.display='block';document.querySelector('#error').style.zIndex=10;document.querySelector('#status').textContent=(navigator.language||'en').toLowerCase().startsWith('tr')?'3D başlatılamadı':'3D failed to start';document.querySelector('#error').prepend(document.createTextNode(String(e)+' — '))}
+-let renderBootTimer=setTimeout(()=>{window.renderBootExpired=true;fail(new Error((navigator.language||'en').toLowerCase().startsWith('tr')?'Motor yükleme zaman aşımı':'Engine loading timeout'))},12000);
++</style><div id="hud"><b>CARRIER STRIKE</b> <button id="setBtn" aria-label="Settings">&#9881;</button><div id="setPanel" style="display:none"></div><p id="radioText" style="color:#d5f3b5"></p><p id="status">3D motoru yükleniyor…</p><p id="audioStatus" role="status" hidden></p><button id="sound">SES AÇ</button> <button id="musicBtn">MÜZİK: AÇIK</button> <a href="../index.html">Eski oyuna dön</a></div><div id="controls"><div id="stick"><div id="knob"></div></div><button id="mission" style="display:none">GÖREV: VURUŞ</button><button id="fmode">MOD: MANUEL</button><button id="camera">KAMERA: DIŞ</button><button id="gear">TAKIM: OTO</button><button id="launch">KALKIŞ</button></div><div id="thrWrap"><div id="thrFill"></div><span>GAZ</span></div><canvas id="radar" width="116" height="116" style="position:fixed;top:auto;bottom:calc(155px + env(safe-area-inset-bottom));right:112px;left:auto;transform:none;z-index:60;pointer-events:none;display:none"></canvas><div id="radarInfo" style="position:fixed;top:auto;bottom:calc(139px + env(safe-area-inset-bottom));right:112px;left:auto;transform:none;z-index:60;pointer-events:none;display:none;font:700 11px system-ui;color:#cfe8ff;text-shadow:0 1px 3px #000;white-space:nowrap"></div><div id="cockpit"></div><div id="sight" style="position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);width:92px;height:92px;border:2px solid rgba(120,255,140,.85);border-radius:50%;display:none;pointer-events:none;z-index:55"><div style="position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;background:#7dff8c;border-radius:50%"></div><div style="position:absolute;left:50%;top:6px;width:2px;height:22px;margin-left:-1px;background:#7dff8c"></div><div style="position:absolute;left:50%;bottom:6px;width:2px;height:22px;margin-left:-1px;background:#7dff8c"></div><div style="position:absolute;top:50%;left:6px;height:2px;width:22px;margin-top:-1px;background:#7dff8c"></div><div style="position:absolute;top:50%;right:6px;height:2px;width:22px;margin-top:-1px;background:#7dff8c"></div></div><div id="error">3D motoru yüklenemedi. Cihazın WebGL desteğini kontrol et. <a href="../index.html">Eski oyun</a></div><script>
++  document.addEventListener("click", event => {
++    const link = event.target.closest?.('a[href="../index.html"]');
++    if (!link) return;
++    event.preventDefault();
++    location.href = window.PulseDriftAndroid.internalPath("../index.html");
++  });
++  if (window.PulseDriftAndroid.language === "en") {
++    const error = document.querySelector("#error"), back = error.querySelector("a");
++    back.textContent = "Back to Level 1";
++    error.replaceChildren(document.createTextNode("The 3D engine failed to load. Check this device's WebGL support. "), back);
++    document.querySelector("#status").textContent = "Loading 3D engine…";
++  }
++function fail(e){document.querySelector('#error').style.display='block';document.querySelector('#error').style.zIndex=10;document.querySelector('#status').textContent=window.PulseDriftAndroid.language==='tr'?'3D başlatılamadı':'3D failed to start';document.querySelector('#error').prepend(document.createTextNode(String(e)+' — '))}
++let renderBootTimer=setTimeout(()=>{window.renderBootExpired=true;fail(new Error(window.PulseDriftAndroid.language==='tr'?'Motor yükleme zaman aşımı':'Engine loading timeout'))},12000);
+ </script><script type="module">var __defProp = Object.defineProperty;
+ var __getOwnPropNames = Object.getOwnPropertyNames;
+ var __esm = (fn, res) => function __init() {
+@@ -32344,7 +32356,7 @@
+       if (musicOn || !audio) return;
+       musicOn = true;
+       if (nativeMusic) {
+-        // Reuse the already-running iOS player; start is idempotent across pages.
++        // Reuse the already-running Android player; start is idempotent across pages.
+         nativeMusic.postMessage({action:"start", level: musicEnabled && soundOn && !paused && !recoveryAudio() ? (sector === 4 ? 0.22 : 0.34) * 0.65 : 0});
+         musicDirector(performance.now());
+         return;
+@@ -33916,7 +33928,7 @@
+         finalPanel.insertAdjacentHTML("beforeend", "<hr><small>" + (LANG === "tr" ? "P\u0130LOT KAR\u0130YER\u0130" : "PILOT CAREER") + '</small><div style="font-weight:bold;color:#ffd28b">' + careerRank() + '</div><p style="font-size:12px">' + (LANG === "tr" ? "G\xF6rev zorlu\u011Fu" : "Difficulty") + " \xB7 " + difficultyName() + "<br>" + (LANG === "tr" ? "G\xF6rev / ba\u015Far\u0131" : "Sorties / wins") + " \xB7 " + career.sorties + " / " + career.wins + "<br>" + (LANG === "tr" ? "U\xE7u\u015F s\xFCresi" : "Flight time") + " \xB7 " + Math.floor(career.seconds / 60) + " min<br>" + (LANG === "tr" ? "Kariyer puan\u0131" : "Career points") + " \xB7 " + career.points.toLocaleString() + "<br>" + (career.wins ? "\u{1F3C5} " + (LANG === "tr" ? "G\xF6rev madalyas\u0131" : "Mission medal") : "") + (career.landings >= 5 ? " \xB7 \u2605 " + (LANG === "tr" ? "\u0130ni\u015F ustas\u0131" : "Landing ace") : "") + "</p>");
+         finalButton(LANG === "tr" ? "YEN\u0130 G\xD6REV" : "NEW SORTIE", () => document.querySelector("#launch").click());
+         finalButton(LANG === "tr" ? "ANA MEN\xDC" : "MAIN MENU", () => {
+-          location.href = "../index.html";
++          location.href = window.PulseDriftAndroid.internalPath("../index.html");
+         });
+       }
+     }, frame = function(now2) {
+@@ -34407,7 +34419,6 @@
+         // Sector is a mission milestone, never a flight boundary.
+         // No automatic U-turn, heading lock or terrain teleport in either flight mode.
+       }
+-      document.querySelector("#testSound").style.display = launched ? "none" : "";
+       fireBtn.style.display = phase === "flight" || returnCombat() ? "block" : "none";
+       if (sightEl) sightEl.style.display = view === 1 && (phase === "flight" || phase === "return") ? "block" : "none";
+       if (launched && ["flight", "return", "approach"].includes(phase)) {
+@@ -34496,7 +34507,7 @@
+     if (window.renderBootExpired) return;
+     try {
+       let sp = document.querySelector("#setPanel");
+-      for (let q of ["#sound", "#testSound", "#musicBtn"]) {
++      for (let q of ["#sound", "#musicBtn"]) {
+         let el = document.querySelector(q);
+         if (el) sp.appendChild(el);
+       }
+@@ -34507,8 +34518,8 @@
+       });
+     } catch (e) {
+     }
+-    const LANG = (new URLSearchParams(location.search).get("lang") || navigator.language || "en").toLowerCase().startsWith("tr") ? "tr" : "en";
+-    document.querySelector("#audioStatus").hidden = new URLSearchParams(location.search).get("audioDebug") !== "1";
++    const LANG = window.PulseDriftAndroid.language;
++    document.querySelector("#audioStatus").hidden = true;
+     const subBtn = document.createElement("button");
+     let subtitles = true;
+     try {
+@@ -34548,7 +34559,6 @@
+       let q = (s) => document.querySelector(s);
+       q("#status").textContent = "Loading 3D engine\u2026";
+       q("#sound").textContent = "SOUND ON";
+-      q("#testSound").textContent = "SOUND TEST";
+       q("#musicBtn").textContent = "MUSIC: ON";
+       q("#mission").textContent = "MISSION: STRIKE";
+       q("#fmode").textContent = "MODE: MANUAL";
+@@ -34557,7 +34567,7 @@
+       q("#launch").textContent = "LAUNCH";
+       document.querySelector("#thrWrap span").textContent = "THROTTLE";
+       document.querySelector("#hud a").textContent = "Back to the classic game";
+-      q("#error").innerHTML = 'The 3D engine failed to load. Check your internet connection or WebGL support. <a href="./">Classic game</a>';
++      q("#error").innerHTML = 'The 3D engine failed to load. Check this device’s WebGL support. <a href="../index.html">Classic game</a>';
+       let st = document.createElement("style");
+       st.textContent = "#cockpit:after{content:'COCKPIT \xB7 EAGLE ONE'}";
+       document.head.appendChild(st);
+@@ -35041,7 +35051,7 @@
+     const combatNoiseCache = Object.create(null);
+     const distantBattleLast = { boom: -Infinity, gun: -Infinity };
+     let audio = null, master, engineGain, windGain, engineFilter, windFilter, tone, toneGain, soundOn = false;
+-    const nativeMusic = location.protocol === "file:" ? window.webkit?.messageHandlers?.gameMusic : null;
++    const nativeMusic = window.PulseDriftAndroid.music;
+     const carrierMusicBytes = nativeMusic ? null : fetch("audio/music-action.mp3").then(response => {
+       if (!response.ok) throw new Error("HTTP " + response.status);
+       return response.arrayBuffer();
+@@ -35100,7 +35110,7 @@
+     const CLIPS = { "Enemy: Viper One to all flights. I have the bandit on scope — moving to engage.": "audio/enemy-contact.mp3", "Enemy: Viper flight, enemy jet over the island. Weapons free — all aircraft, engage!": "audio/enemy-contact-2.mp3", "Enemy: Viper One. I have him locked — he cannot shake me.": "audio/enemy-lock.mp3", "Enemy: Viper One, fox three! Missile away!": "audio/enemy-missile.mp3", "Enemy: Viper Two is hit! I'm hit — breaking off!": "audio/enemy-hit.mp3", "Enemy: Mayday, mayday! Viper One is going down!": "audio/enemy-down.mp3", "Enemy: Viper flight, fall back! We've lost too many — retreat, retreat!": "audio/enemy-retreat.mp3", "Kule: Eagle One, Sea Giant. Wind two seven zero at eight, deck is clear. Cleared for takeoff.": "audio/tower-cleared-takeoff.mp3", "Kule: Eagle One, rotate.": "audio/tower-rotate.mp3", "Kule: Eagle One, roger. Call the ball.": "audio/tower-call-the-ball.mp3", "Kule: Roger ball. Wind one five, deck steady. Cleared to land.": "audio/tower-cleared-land.mp3", "Kule: Eagle One, correct your alignment.": "audio/tower-correct-alignment.mp3", "Kule: Eagle One, check your altitude.": "audio/tower-check-altitude.mp3", "Kule: Welcome aboard, Eagle One.": "audio/tower-welcome-aboard.mp3", "Pilot: Eagle One, three down and locked, on final.": "audio/pilot-three-down.mp3", "Pilot: Eagle One, ball, three point five.": "audio/pilot-ball.mp3", "Pilot: Cleared to land, Eagle One.": "audio/pilot-cleared-land.mp3", "Pilot: Mayday, mayday, mayday! Eagle One is going down!": "audio/pilot-mayday-going-down-loud.mp3", "Pilot: Thanks, tower. Mission complete.": "audio/pilot-mission-complete.mp3", "Kule: Bolter, bolter! Go around, Eagle One. Climb to one thousand.": "audio/tower-bolter.mp3", "Kule: Eagle One, Sea Giant Tower, radio check. How do you read me?": "audio/tower-radio-check.mp3", "Kule: Eagle One, Sea Giant. Case One approved. Report see me at one zero.": "audio/tower-case-one.mp3", "Kule: Eagle One, Sea Giant. Rescue helicopter is launching now.": "audio/tower-rescue-heli.mp3", "Kule: Eagle One, Sea Giant. Rescue is on the way.": "audio/tower-rescue-way.mp3", "Kule: Eagle One, Sea Giant. Rescue is on the way. Hold on.": "audio/tower-rescue-hold.mp3", "Kule: Eagle One, check your gear.": "audio/tower-check-gear.mp3", "Kule: Eagle One, crash crew is rolling. Hold position.": "audio/tower-crash-crew.mp3", "Kule: Eagle One, crossing friendly land.": "audio/tower-crossing-land.mp3", "Kule: Eagle One, defensive! Bandits firing on you.": "audio/tower-defensive.mp3", "Kule: Eagle One, entering combat zone. You are cleared hot, weapons free.": "audio/tower-cleared-hot.mp3", "Kule: Eagle One, positive rate. Contact departure, one two four point five.": "audio/tower-positive-rate.mp3", "Kule: Eagle One, time expired. Mission aborted.": "audio/tower-time-expired.mp3", "Kule: Read you five by five, Eagle One.": "audio/tower-five-by-five.mp3", "Kule: Roger, proceed to the exercise island.": "audio/tower-proceed-island.mp3", "Kule: Warning, approaching hostile exercise zone.": "audio/tower-warning-zone.mp3", "Kule: Good hit, Eagle One. Splash one.": "audio/tower-good-hit.mp3", "Kule: All targets destroyed. Outstanding work, Eagle One.": "audio/tower-all-targets.mp3", "Kule: Touchdown confirmed. Good trap, wire 1, Eagle One.": "audio/tower-trap-wire-1.mp3", "Kule: Touchdown confirmed. Good trap, wire 2, Eagle One.": "audio/tower-trap-wire-2.mp3", "Kule: Touchdown confirmed. Good trap, wire 3, Eagle One.": "audio/tower-trap-wire-3.mp3", "Kule: Touchdown confirmed. Good trap, wire 4, Eagle One.": "audio/tower-trap-wire-4.mp3", "Pilot: Cleared for takeoff, Eagle One.": "audio/pilot-cleared-takeoff.mp3", "Pilot: Cleared hot, weapons free, Eagle One.": "audio/pilot-cleared-hot.mp3", "Pilot: Cleared hot, weapons free \u2014 tally ho! Bandits in sight, Eagle One!": "audio/pilot-tally-ho.mp3", "Pilot: Taking fire! Taking fire \u2014 breaking, defending!": "audio/pilot-defending-a.mp3", "Pilot: Rounds coming in! They are right on me \u2014 evading, evading!": "audio/pilot-defending-b.mp3", "Pilot: I am hit! I am hit \u2014 she is shaking, but I am still flying!": "audio/pilot-hit-a.mp3", "Pilot: Heavy damage! I can barely hold her together!": "audio/pilot-hit-b.mp3", "Pilot: Splash one! Got him \u2014 target destroyed!": "audio/pilot-splash-joy.mp3", "Pilot: All targets complete! Sky is clear \u2014 coming home, Sea Giant!": "audio/pilot-all-clear.mp3", "Pilot: Tally! Tally! Enemy aircraft in sight!": "audio/pilot-tally-first.mp3", "Pilot: I've got him! Lock is good \u2014 I've got him!": "audio/pilot-got-him.mp3", "Pilot: Mayday, mayday! Eagle One is going down!": "audio/pilot-mayday-going-down-loud.mp3", "Pilot: Copy, defending, Eagle One.": "audio/pilot-defending.mp3", "Pilot: Copy, mission aborted, Eagle One.": "audio/pilot-mission-aborted.mp3", "Pilot: Departure, one two four point five, Eagle One.": "audio/pilot-departure.mp3", "Pilot: Eagle One, airborne.": "audio/pilot-airborne.mp3", "Pilot: Eagle One, feet wet.": "audio/pilot-feet-wet.mp3", "Pilot: Mayday, mayday! Eagle One crashed on the deck!": "audio/pilot-mayday-deck-loud.mp3", "Pilot: Mayday, mayday! Eagle One is in the water!": "audio/pilot-mayday-water-loud.mp3", "Pilot: Mayday, mayday! We hit a building, Eagle One is down!": "audio/pilot-mayday-building-loud.mp3", "Pilot: Roger, bolter, going around.": "audio/pilot-bolter.mp3", "Pilot: Roger, braking.": "audio/pilot-braking.mp3", "Pilot: Roger, continuing outbound.": "audio/pilot-continuing.mp3", "Pilot: Roger, returning.": "audio/pilot-returning.mp3", "Pilot: Roger.": "audio/pilot-roger.mp3", "Pilot: Sea Giant Tower, Eagle One, catapult one, ready for departure.": "audio/pilot-catapult-ready.mp3", "Pilot: Sea Giant, Eagle One, two zero miles out, requesting Case One recovery.": "audio/pilot-case-one-req.mp3", "Pilot: Tower, Eagle One, loud and clear. How me?": "audio/pilot-radio-check.mp3", "Pilot: Tower, island in sight.": "audio/pilot-island-sight.mp3", "Pilot: Wilco, Eagle One.": "audio/pilot-wilco.mp3", "Pilot: Splash one, copy.": "audio/pilot-splash-copy.mp3", "Pilot: Copy, all targets complete. Returning to base.": "audio/pilot-all-targets-copy.mp3", "Pilot: Copy, taxi forward, Eagle One.": "audio/pilot-taxi-forward.mp3", "Kule: Viper Two, Sea Giant. Wind two seven zero at eight, cleared for takeoff.": "audio/tower-viper-cleared.mp3", "Pilot: Cleared for takeoff, Viper Two.": "audio/pilot-viper-cleared.mp3", "Pilot: Sea Giant, Ghostrider Three, one zero miles south, inbound for recovery.": "audio/pilot-ghost-inbound.mp3", "Kule: Ghostrider Three, roger. Expect Charlie on the hour.": "audio/tower-ghost-roger.mp3", "Kule: Ghostrider Three, call the ball.": "audio/tower-ghost-ball.mp3", "Pilot: Ghostrider Three, ball, four point zero.": "audio/pilot-ghost-ball.mp3", "Kule: Roger ball, Ghostrider Three.": "audio/tower-ghost-roger-ball.mp3", "Pilot: Sea Giant, Viper Two, ready at catapult two.": "audio/pilot-viper-cat2.mp3", "Kule: Viper Two, roger. Stand by for the launch.": "audio/tower-viper-standby.mp3" };
+     let radioChain = null, clipBufs = {}, clipSrc = null, clipBed = null, radioLP = null;
+     let realBufs = {}, engRec = null, engRecGain = null, deckSrc = null, deckGain = null, abRecOn = false;
+-    const bundledAppAudio = location.protocol === "file:" && !!window.webkit?.messageHandlers?.bundledAudio;
++    const bundledAppAudio = true;
+     let engineAssetState = "loading", enginePathReported = "";
+     function reportEnginePath() {
+       const path = engRecGain ? "REAL LOOP" : bundledAppAudio ? "SYNTH OFF / " + engineAssetState : "WEB SYNTH / " + engineAssetState;
+@@ -35121,42 +35131,6 @@
+       }
+       return out;
+     }
+-    document.querySelector("#testSound").onclick = () => {
+-      try {
+-        audioStart(true);
+-        if (audio) {
+-          let o = audio.createOscillator(), g = audio.createGain();
+-          o.frequency.value = 520;
+-          g.gain.value = 0.25;
+-          o.connect(g);
+-          g.connect(audio.destination);
+-          o.start();
+-          o.stop(audio.currentTime + 0.45);
+-        }
+-        if (window.speechSynthesis) speechSynthesis.cancel();
+-        setTimeout(() => {
+-          try {
+-            launchSound();
+-          } catch (e) {
+-          }
+-        }, 350);
+-        setTimeout(() => {
+-          try {
+-            distBoom(0.65);
+-          } catch (e) {
+-          }
+-        }, 1500);
+-        setTimeout(() => {
+-          try {
+-            distGuns(0.55);
+-          } catch (e) {
+-          }
+-        }, 2600);
+-        setTimeout(() => radio("Kule: Eagle One, Sea Giant Tower, radio check. How do you read me?|Pilot: Tower, Eagle One, loud and clear. How me?|Kule: Read you five by five, Eagle One."), 3800);
+-      } catch (e) {
+-        document.querySelector("#radioText").textContent = L("Ses hatas\u0131: ") + e.message;
+-      }
+-    };
+     document.querySelector("#sound").onclick = () => {
+       if (soundOn) {
+         soundOn = false;
+@@ -35170,15 +35144,7 @@
+         document.querySelector("#sound").textContent = L("SES A\xC7");
+       } else audioStart(true);
+     };
+-    document.addEventListener("visibilitychange", () => {
+-      if (audio) {
+-        if (document.hidden) {
+-          audio.suspend();
+-          if (window.speechSynthesis) speechSynthesis.cancel();
+-        } else if (soundOn) audio.resume().catch(() => {
+-        });
+-      }
+-    });
++
+     const returnWaypointZ = -1250;
+     let returnLeg = "outbound", returnBank = 0;
+     const returnCue = document.createElement("div");
+@@ -35338,7 +35304,7 @@
+         setTimeout(mHit, 80);
+       }
+     }, {capture:true, once:true});
+-    // Touch activation can arrive at pointerup on iOS; do not start a second loop.
++    // Touch activation can arrive at pointerup on touch devices; do not start a second loop.
+     const resumeGestureAudio = () => {
+       if (audio && audio.state !== "running" && soundOn && !paused) audio.resume().catch(() => {});
+     };
+@@ -35679,6 +35645,21 @@
+       } else if (audio && soundOn) audio.resume();
+     };
+     document.body.appendChild(pauseBtn);
++    window.PulseDriftAndroid.onActivityChange(active => {
++      if (!active) {
++        fireHeld = false;
++        thrId = null;
++        release();
++        if (launched && !paused) pauseBtn.click();
++        if (nativeMusic && !window.PulseDriftAndroid.nativeForeground()) nativeMusic.postMessage({action:"level",level:0});
++        if (audio?.state === "running") audio.suspend().catch(() => {});
++        if (window.speechSynthesis) speechSynthesis.cancel();
++      } else if (soundOn && !paused && audio) {
++        audio.resume().catch(() => {});
++        musicGainTarget = -1;
++        musicDirector(performance.now());
++      }
++    });
+     const sumEl = document.createElement("div");
+     sumEl.id = "sumEl";
+     sumEl.style.cssText = "position:fixed;top:86px;left:50%;transform:translateX(-50%);z-index:29;display:none;background:#000000aa;border:1px solid gold;border-radius:12px;color:#fff;padding:10px 18px;text-align:center;font-weight:700;line-height:1.5;pointer-events:none";

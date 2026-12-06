@@ -1,0 +1,70 @@
+plugins { id 'com.android.application' }
+
+def explicitCode = providers.gradleProperty('PULSE_VERSION_CODE').orNull
+def code = explicitCode ?: '110'
+if (!(code ==~ /[1-9][0-9]{0,9}/) || code.toLong() <= 2 || code.toLong() > 2100000000L) {
+    throw new GradleException('Choose a valid Play version code above the checked-in closed-test code (2).')
+}
+def signed = providers.environmentVariable('PULSE_SIGN_RELEASE').orElse('0').get() == '1'
+def keyEnv = [:]
+if (signed) {
+    if (explicitCode == null) throw new GradleException('Confirm the Play Console version code and pass PULSE_VERSION_CODE before signing.')
+    ['PULSE_UPLOAD_KEYSTORE','PULSE_UPLOAD_STORE_PASSWORD','PULSE_UPLOAD_KEY_ALIAS','PULSE_UPLOAD_KEY_PASSWORD'].each { key ->
+        def value = providers.environmentVariable(key).orNull
+        if (value == null || value.isBlank()) throw new GradleException('Missing required upload key setting: ' + key)
+        keyEnv[key] = value
+    }
+    if (!file(keyEnv.PULSE_UPLOAD_KEYSTORE).isFile()) throw new GradleException('Existing Play upload keystore not found.')
+}
+
+def generatedGame = layout.buildDirectory.dir('pulse-game-assets')
+tasks.register('preparePulseGame', Exec) {
+    inputs.dir rootProject.file('../android/production-game')
+    inputs.dir rootProject.file('overlays')
+    inputs.file rootProject.file('../scripts/android-production/prepare-game.py')
+    outputs.dir generatedGame
+    commandLine 'python3', rootProject.file('../scripts/android-production/prepare-game.py'), generatedGame.get().asFile
+}
+
+android {
+    namespace 'games.novaforce.pulsedrift'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'games.novaforce.pulsedrift'
+        minSdk 24
+        targetSdk 36
+        versionName '1.1'
+        versionCode code.toInteger()
+    }
+    sourceSets {
+        main {
+            java.srcDirs = [rootProject.file('../android/app/src/production/java')]
+            res.srcDirs += [rootProject.file('../android/app/src/production/res')]
+            assets.srcDirs = [generatedGame.get().asFile]
+        }
+    }
+    androidResources { noCompress += ['mp3','mp4'] }
+    signingConfigs {
+        if (signed) {
+            existingPlayUpload {
+                storeFile file(keyEnv.PULSE_UPLOAD_KEYSTORE)
+                storePassword keyEnv.PULSE_UPLOAD_STORE_PASSWORD
+                keyAlias keyEnv.PULSE_UPLOAD_KEY_ALIAS
+                keyPassword keyEnv.PULSE_UPLOAD_KEY_PASSWORD
+            }
+        }
+    }
+    buildTypes {
+        release {
+            debuggable false
+            minifyEnabled false
+            if (signed) signingConfig signingConfigs.existingPlayUpload
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+tasks.named('preBuild') { dependsOn tasks.named('preparePulseGame') }
+dependencies { implementation 'androidx.webkit:webkit:1.12.1' }
