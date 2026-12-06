@@ -32348,21 +32348,30 @@ var init_OutputPass = __esm({
     }, startMusic = function() {
       if (musicOn || !audio) return;
       musicOn = true;
+      const context = audio;
+      // Both renderers use the same bundled CC0 track. Warm the Web Audio
+      // decode so the separate recovery stem can start from zero on demand.
+      carrierMusicBuffer = fetch("audio/music-action.mp3").then(response => {
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        return response.arrayBuffer();
+      }).then(bytes => {
+        if (!bytes.byteLength) throw new Error("Empty music asset");
+        return context.decodeAudioData(bytes);
+      }).catch(error => {
+        console.warn("Carrier Strike music unavailable:", error.message);
+        return null;
+      });
       if (nativeMusic) {
         // Reuse the already-running iOS player; start is idempotent across pages.
         nativeMusic.postMessage({action:"start", level: musicEnabled && soundOn && !paused && !recoveryAudio() ? (sector === 4 ? 0.22 : 0.34) * 0.65 : 0});
         musicDirector(performance.now());
         return;
       }
-      const context = audio;
       musicGain = context.createGain();
       musicGain.gain.value = musicEnabled ? 0.34 : 0;
       musicGain.connect(AM ? AM.music : master);
-      carrierMusicBytes.then(bytes => {
-        if (!bytes || !bytes.byteLength) throw new Error("Empty music asset");
-        return context.decodeAudioData(bytes);
-      }).then(buf => {
-        if (audio !== context || !musicOn) return;
+      carrierMusicBuffer.then(buf => {
+        if (!buf || audio !== context || !musicOn) return;
         actBuf = buf;
         const src = context.createBufferSource();
         src.buffer = buf;
@@ -32370,17 +32379,24 @@ var init_OutputPass = __esm({
         src.connect(musicGain);
         src.start();
         console.info("Carrier Strike music ready:", buf.duration);
-      }).catch(error => console.warn("Carrier Strike music unavailable:", error.message));
+      });
       // No synthesized percussion or repeating fallback soundtrack.
     }, musicDirector = function(now2) {
+      updateRecoveryMusic();
       if (!musicOn || !audio || (!nativeMusic && !musicGain)) return;
       const duck = radioBusy || radioQueue.length > 0;
-      const base = musicEnabled && soundOn && !paused && !recoveryAudio() ? sector === 4 ? 0.22 : 0.34 : 0;
+      // Keep the original flight bed muted until a departing recovery stem
+      // finishes fading: two copies of the same track must not overlap.
+      const base = musicEnabled && soundOn && !paused && !recoveryAudio() && !fadingRecovery ? sector === 4 ? 0.22 : 0.34 : 0;
       const level = duck ? base * 0.3 : base;
       if (musicGainTarget !== level) {
         musicGainTarget = level;
         if (nativeMusic) nativeMusic.postMessage({action:"level", level:level * 0.65});
-        else musicGain.gain.setTargetAtTime(level, audio.currentTime, duck ? 0.07 : 0.4);
+        else if (isRecoveryMusicPhase() && level === 0) {
+          const t = audio.currentTime;
+          holdRecoveryGain(musicGain.gain, t);
+          musicGain.gain.linearRampToValueAtTime(0, t + 0.12);
+        } else musicGain.gain.setTargetAtTime(level, audio.currentTime, duck ? 0.07 : 0.4);
       }
     }, audioStart = function(enableSound = false) {
       if (!audio) {
@@ -35065,10 +35081,79 @@ var init_OutputPass = __esm({
     const distantBattleLast = { boom: -Infinity, gun: -Infinity };
     let audio = null, master, engineGain, windGain, engineFilter, windFilter, tone, toneGain, soundOn = false;
     const nativeMusic = location.protocol === "file:" ? window.webkit?.messageHandlers?.gameMusic : null;
-    const carrierMusicBytes = nativeMusic ? null : fetch("audio/music-action.mp3").then(response => {
-      if (!response.ok) throw new Error("HTTP " + response.status);
-      return response.arrayBuffer();
-    }).catch(error => { console.warn("Carrier Strike music unavailable:", error.message); return null; });
+    let carrierMusicBuffer = null;
+    const isRecoveryMusicPhase = () => phase === "return" || phase === "approach" || phase === "rollout";
+    let recoveryMusic = null, fadingRecovery = null;
+    function holdRecoveryGain(param, time) {
+      if (typeof param.cancelAndHoldAtTime === "function") param.cancelAndHoldAtTime(time);
+      else {
+        const current = param.value;
+        param.cancelScheduledValues(time);
+        param.setValueAtTime(current, time);
+      }
+    }
+    function updateRecoveryMusic() {
+      const audible = musicEnabled && soundOn && !paused;
+      if (fadingRecovery && (!audible || isRecoveryMusicPhase())) {
+        const t = audio.currentTime;
+        const param = fadingRecovery.gain.gain;
+        param.cancelScheduledValues(t);
+        param.setValueAtTime(0, t);
+      }
+      if (!isRecoveryMusicPhase()) {
+        if (!recoveryMusic) return;
+        const old = recoveryMusic;
+        recoveryMusic = null; // invalidate any pending decode before it can start
+        if (!old.source) return;
+        const t = audio.currentTime;
+        fadingRecovery = old;
+        holdRecoveryGain(old.gain.gain, t);
+        old.gain.gain.linearRampToValueAtTime(0, t + 0.32);
+        old.source.stop(t + 0.33);
+        return;
+      }
+      if (!carrierMusicBuffer || !audio) return;
+      const duck = radioBusy || radioQueue.length > 0;
+      // Keep the bed under the procedural and recorded sound effects.
+      const level = audible ? (duck ? 0.035 : 0.13) : 0;
+      recoveryMusic ??= { pending: false, source: null, level: -1 };
+      const state = recoveryMusic;
+      if (state.source) {
+        if (state.level !== level) {
+          state.level = level;
+          const t = audio.currentTime;
+          holdRecoveryGain(state.gain.gain, t);
+          if (!audible) state.gain.gain.setValueAtTime(0, t);
+          else state.gain.gain.setTargetAtTime(level, t, duck ? 0.04 : 0.18);
+        }
+        return;
+      }
+      if (!audible || state.pending) return;
+      state.pending = true;
+      const context = audio;
+      carrierMusicBuffer.then(buf => {
+        state.pending = false;
+        if (!buf || recoveryMusic !== state || audio !== context || !isRecoveryMusicPhase()) return;
+        if (!musicEnabled || !soundOn || paused) return;
+        const source = context.createBufferSource();
+        const gain = context.createGain();
+        source.buffer = buf;
+        source.loop = true; // only while the recovery phase is active
+        gain.gain.value = 0;
+        source.connect(gain);
+        gain.connect(AM ? AM.music : master);
+        source.onended = () => {
+          if (fadingRecovery === state) fadingRecovery = null;
+          source.disconnect();
+          gain.disconnect();
+        };
+        state.source = source;
+        state.gain = gain;
+        // Let the existing native/Web Audio bed finish its 120 ms handoff.
+        source.start(context.currentTime + 0.13, 0);
+        updateRecoveryMusic();
+      }).catch(error => console.warn("Carrier Strike recovery music unavailable:", error.message));
+    }
     let musicGainTarget = -1;
     let musicOn = false, bootTried = false, musicGain = null, intGain = null, drumGain = null, bassGain = null, leadGain = null, actGain = null, actBuf = null, mStep = 0, mNext = 0, padOsc = [], padGain = null, musicEnabled = true, mSection = "deck", mBpm = 100, mBpmT = 100;
     const CHORDS = [[73.42, 146.83, 174.61, 220], [58.27, 116.54, 146.83, 174.61], [87.31, 174.61, 220, 261.63], [65.41, 130.81, 164.81, 196]];
