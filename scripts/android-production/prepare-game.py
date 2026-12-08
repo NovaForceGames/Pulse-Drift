@@ -24,6 +24,21 @@ with TemporaryDirectory(prefix="pulse-production-",dir=dest.parent) as tmp:
         subprocess.run(["patch","-p1","--fuzz=0","--batch","--silent","-i",str(overlay/rule["patch"])],
                        cwd=stage,check=True)
         assert sha(path)==rule["production"],relative+" overlay result changed"
+    # The shared game tree and its hashed Android overlays stay intact. Only
+    # add a presentation-state observer and the current Android privacy policy.
+    shutil.copyfile(repo/"privacy.html",stage/"privacy.html")
+    shutil.copyfile(overlay/"ads-state.js",stage/"pulse-ads-state.js")
+    for relative, tag in (
+        ("index.html", '<script src="./pulse-ads-state.js"></script>'),
+        ("carrier-strike/realistic.html", '<script src="../pulse-ads-state.js"></script>'),
+    ):
+        page=stage/relative
+        html=page.read_bytes()
+        closing=html.lower().rfind(b"</body>")
+        if closing < 0:
+            closing=html.lower().rfind(b"</html>")
+        assert closing >= 0, relative+" has no document terminator"
+        page.write_bytes(html[:closing]+tag.encode()+b"\n"+html[closing:])
     if dest.exists():
         shutil.rmtree(dest)
     stage.rename(dest)

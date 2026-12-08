@@ -1,11 +1,36 @@
 plugins { id 'com.android.application' }
 
 def explicitCode = providers.gradleProperty('PULSE_VERSION_CODE').orNull
-def code = explicitCode ?: '111'
+def code = explicitCode ?: '112'
 if (!(code ==~ /[1-9][0-9]{0,9}/) || code.toLong() <= 2 || code.toLong() > 2100000000L) {
     throw new GradleException('Choose a valid Play version code above the checked-in closed-test code (2).')
 }
 def signed = providers.environmentVariable('PULSE_SIGN_RELEASE').orElse('0').get() == '1'
+// Official Google Android samples. Production uses one settings file, never a mixed mode.
+def demoPublisher = 'ca-app-pub-3940256099942544'
+def tests = [APP_ID: demoPublisher + '~3347511713',
+             BANNER_UNIT_ID: demoPublisher + '/6300978111',
+             INTERSTITIAL_UNIT_ID: demoPublisher + '/1033173712']
+def idsPath = providers.gradleProperty('PULSE_ADMOB_IDS_FILE').orNull
+def adIds = tests
+if (idsPath != null) {
+    def idsFile = rootProject.file(idsPath)
+    if (!idsFile.isFile()) throw new GradleException('PULSE_ADMOB_IDS_FILE not found.')
+    def values = new Properties()
+    idsFile.withInputStream { values.load(it) }
+    adIds = tests.collectEntries { name, demo ->
+        def value = (values.getProperty(name) ?: '').trim()
+        def format = name == 'APP_ID' ? /ca-app-pub-[0-9]{16}~[0-9]{10}/ : /ca-app-pub-[0-9]{16}\/[0-9]{10}/
+        if (!(value ==~ format) || value.startsWith(demoPublisher)) {
+            throw new GradleException('Supply a real AdMob ' + name + ' in PULSE_ADMOB_IDS_FILE.')
+        }
+        [(name): value]
+    }
+    if (adIds.values().any { !it.startsWith(adIds.APP_ID.split('~')[0] + (it == adIds.APP_ID ? '~' : '/')) }) {
+        throw new GradleException('Use AdMob IDs from the same publisher account.')
+    }
+}
+if (signed && idsPath == null) throw new GradleException('Production signing requires PULSE_ADMOB_IDS_FILE; test IDs cannot be signed for release.')
 def keyEnv = [:]
 if (signed) {
     if (explicitCode == null) throw new GradleException('Confirm the Play Console version code and pass PULSE_VERSION_CODE before signing.')
@@ -21,6 +46,7 @@ def generatedGame = layout.buildDirectory.dir('pulse-game-assets')
 tasks.register('preparePulseGame', Exec) {
     inputs.dir rootProject.file('../android/production-game')
     inputs.dir rootProject.file('overlays')
+    inputs.file rootProject.file('../privacy.html')
     inputs.file rootProject.file('../scripts/android-production/prepare-game.py')
     outputs.dir generatedGame
     commandLine 'python3', rootProject.file('../scripts/android-production/prepare-game.py'), generatedGame.get().asFile
@@ -33,9 +59,13 @@ android {
         applicationId 'games.novaforce.pulsedrift'
         minSdk 24
         targetSdk 36
-        versionName '1.1.1'
+        versionName '1.1.2'
         versionCode code.toInteger()
+        manifestPlaceholders = [pulseAdmobAppId: adIds.APP_ID]
+        buildConfigField 'String', 'BANNER_UNIT_ID', '"' + adIds.BANNER_UNIT_ID + '"'
+        buildConfigField 'String', 'INTERSTITIAL_UNIT_ID', '"' + adIds.INTERSTITIAL_UNIT_ID + '"'
     }
+    buildFeatures { buildConfig true }
     sourceSets {
         main {
             java.srcDirs = [rootProject.file('../android/app/src/production/java')]
@@ -67,4 +97,9 @@ android {
     }
 }
 tasks.named('preBuild') { dependsOn tasks.named('preparePulseGame') }
-dependencies { implementation 'androidx.webkit:webkit:1.12.1' }
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+    implementation 'com.google.android.gms:play-services-ads:25.5.0'
+    implementation 'com.google.android.ump:user-messaging-platform:4.0.0'
+    testImplementation 'junit:junit:4.13.2'
+}

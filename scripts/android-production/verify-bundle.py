@@ -10,10 +10,14 @@ from zipfile import ZipFile
 p=ArgumentParser()
 p.add_argument("bundle",type=Path)
 p.add_argument("--bundletool",type=Path,required=True)
-p.add_argument("--version-code",type=int,default=111)
-p.add_argument("--version-name",default="1.1.1")
+p.add_argument("--version-code",type=int)
+p.add_argument("--version-name")
+p.add_argument("--admob",action="store_true",help="Verify the 1.1.2 consent/AdMob candidate")
+p.add_argument("--admob-app-id",help="Expected production App ID; omitted means Google test ID")
 p.add_argument("--upload-cert-sha256",help="Verified upload certificate fingerprint from this app's Play Console")
 args=p.parse_args()
+args.version_code=args.version_code or (112 if args.admob else 111)
+args.version_name=args.version_name or ("1.1.2" if args.admob else "1.1.1")
 
 def bundletool(*words):
     return subprocess.check_output(["java","-jar",str(args.bundletool),*words],text=True)
@@ -29,14 +33,35 @@ assert manifest.find("uses-sdk").get(android+"minSdkVersion")=="24"
 app=manifest.find("application")
 assert app.get(android+"debuggable") not in ("true","1","0xffffffff")
 assert any(a.get(android+"name")=="games.novaforce.pulsedrift.ProductionActivity" for a in app.findall("activity"))
-assert not any("ads" in m.get(android+"name","").lower() for m in app.findall("meta-data"))
+metadata={m.get(android+"name"): m.get(android+"value") for m in app.findall("meta-data")}
+if args.admob:
+    assert metadata.get("com.google.android.gms.ads.APPLICATION_ID")==(
+        args.admob_app_id or "ca-app-pub-3940256099942544~3347511713")
+    assert metadata.get("com.google.android.gms.ads.DELAY_APP_MEASUREMENT_INIT") in ("true","1","0xffffffff")
+else:
+    assert not any("ads" in m.lower() for m in metadata)
 permissions=sorted(node.get(android+"name", "") for node in manifest if node.tag.startswith("uses-permission"))
-assert permissions == [], f"Unexpected production permissions: {permissions}"
+expected_permissions = {
+    "android.permission.ACCESS_ADSERVICES_AD_ID",
+    "android.permission.ACCESS_ADSERVICES_ATTRIBUTION",
+    "android.permission.ACCESS_ADSERVICES_TOPICS",
+    "android.permission.ACCESS_NETWORK_STATE",
+    "android.permission.FOREGROUND_SERVICE",
+    "android.permission.INTERNET",
+    "android.permission.WAKE_LOCK",
+    "com.google.android.gms.permission.AD_ID",
+    "games.novaforce.pulsedrift.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+} if args.admob else set()
+assert permissions == sorted(expected_permissions), f"Unexpected production permissions: {permissions}"
 with ZipFile(args.bundle) as z:
     bundled=set(z.namelist())
     roots=("index.html","privacy.html","menu-bg.mp4","carrier-strike/realistic.html",
            "carrier-strike/audio/music-action.mp3","carrier-strike/vendor/three/build/three.module.js")
     assert all("base/assets/"+f in bundled for f in roots)
+    if args.admob:
+        assert "base/assets/pulse-ads-state.js" in bundled
+        assert b'pulse-ads-state.js' in z.read("base/assets/index.html")
+        assert b'pulse-ads-state.js' in z.read("base/assets/carrier-strike/realistic.html")
     assert len([f for f in bundled if f.startswith("base/assets/carrier-strike/audio/") and f.endswith(".mp3")]) >= 60
     is_signed=any(re.fullmatch(r"META-INF/[^/]+\.(RSA|EC|DSA)",f,re.I) for f in bundled)
     assert is_signed == bool(args.upload_cert_sha256), "Unexpected signing state"

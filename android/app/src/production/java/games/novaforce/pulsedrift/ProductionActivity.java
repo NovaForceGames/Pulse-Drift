@@ -11,6 +11,11 @@ import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -38,7 +43,7 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Production-only host. Assets and game state stay on device. No ad or consent SDK. */
+/** Production-only host; game assets remain isolated from the native ad SDK. */
 public final class ProductionActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String ORIGIN = "https://" + HOST;
@@ -46,6 +51,7 @@ public final class ProductionActivity extends Activity {
     private static final String MENU_PAGE = "/game/index.html";
     private static final String CARRIER_PAGE = "/game/carrier-strike/realistic.html";
     private static final String PRIVACY_PAGE = "/game/privacy.html";
+    private static final String AD_BRIDGE = "NovaForceAndroidAdScreen";
     private static final String AUDIO_BRIDGE = "NovaForceAndroidAudio";
     private static final String MUSIC_FILE = "carrier-strike/audio/music-action.mp3";
     private static final Pattern ASSET_PATH = Pattern.compile(
@@ -58,6 +64,8 @@ public final class ProductionActivity extends Activity {
     private static final int BACKGROUND = Color.rgb(7, 11, 25);
 
     private WebView webView;
+    private ProductionAds ads;
+    private String adPagePath;
     private OnBackInvokedCallback backCallback;
     private AudioManager audioManager;
     private AudioFocusRequest focusRequest;
@@ -150,6 +158,9 @@ public final class ProductionActivity extends Activity {
 
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                Uri opening = Uri.parse(url);
+                adPagePath = allowedPage(opening) ? opening.getEncodedPath() : null;
+                ads.setScreen(AdScreen.OTHER);
                 // Level 2 runs the shared Web Audio path; do not overlap the Level 1 native bed.
                 if (!isAudioPage(Uri.parse(url))) suspendMusic();
             }
@@ -158,12 +169,22 @@ public final class ProductionActivity extends Activity {
             public void onPageFinished(WebView view, String url) {
                 if (!allowedPage(Uri.parse(url))) return;
                 sendVisibility(foreground);
+                view.evaluateJavascript("window.dispatchEvent(new Event('novaforce-ad-screen-sync'))", null);
                 if (isAudioPage(Uri.parse(url))) resumeMusicIfNeeded();
             }
         });
 
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             bridgeInstalled = true;
+            WebViewCompat.addWebMessageListener(webView, AD_BRIDGE, Collections.singleton(ORIGIN),
+                    (view, message, sourceOrigin, isMainFrame, replyProxy) -> {
+                        if (view != webView || !isMainFrame || !isLocalOrigin(sourceOrigin)
+                                || view.getUrl() == null || message.getType() != WebMessageCompat.TYPE_STRING) return;
+                        Uri current = Uri.parse(view.getUrl());
+                        if (adPagePath == null || !allowedPage(current)
+                                || !adPagePath.equals(current.getEncodedPath())) return;
+                        ads.setScreen(AdScreen.decode(adPagePath, message.getData()));
+                    });
             WebViewCompat.addWebMessageListener(webView, AUDIO_BRIDGE, Collections.singleton(ORIGIN),
                     (view, message, sourceOrigin, isMainFrame, replyProxy) -> {
                         if (view != webView || !isMainFrame || !isLocalOrigin(sourceOrigin)
@@ -173,7 +194,21 @@ public final class ProductionActivity extends Activity {
                         receiveMusicMessage(message.getData());
                     });
         }
-        setContentView(webView);
+        LinearLayout layout = new LinearLayout(this);
+        layout.setBackgroundColor(BACKGROUND);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.addView(webView, new LinearLayout.LayoutParams(-1, 0, 1f));
+        Button privacy = new Button(this);
+        privacy.setText("tr".equals(deviceGameLanguage()) ? "Gizlilik seçenekleri" : "Privacy choices");
+        privacy.setVisibility(View.GONE);
+        LinearLayout.LayoutParams privacyParams = new LinearLayout.LayoutParams(-2, -2);
+        privacyParams.gravity = Gravity.CENTER_HORIZONTAL;
+        layout.addView(privacy, privacyParams);
+        FrameLayout bannerSlot = new FrameLayout(this);
+        bannerSlot.setVisibility(View.GONE);
+        layout.addView(bannerSlot, new LinearLayout.LayoutParams(-1, -2));
+        ads = new ProductionAds(this, bannerSlot, privacy);
+        setContentView(layout);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             backCallback = () -> { if (!navigateBack()) finish(); };
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT,
@@ -450,6 +485,7 @@ public final class ProductionActivity extends Activity {
 
     @Override protected void onPause() {
         foreground = false;
+        if (ads != null) ads.setForeground(false);
         sendVisibility(false);
         suspendMusic();
         if (webView != null) webView.onPause();
@@ -459,6 +495,7 @@ public final class ProductionActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         foreground = true;
+        if (ads != null) ads.setForeground(true);
         if (webView != null) webView.onResume();
         sendVisibility(true);
         resumeMusicIfNeeded();
@@ -481,9 +518,11 @@ public final class ProductionActivity extends Activity {
         }
         foreground = false;
         releaseMusic();
+        if (ads != null) ads.destroy();
         if (webView != null) {
             if (bridgeInstalled && WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
                 WebViewCompat.removeWebMessageListener(webView, AUDIO_BRIDGE);
+                WebViewCompat.removeWebMessageListener(webView, AD_BRIDGE);
             }
             webView.stopLoading();
             if (webView.getParent() instanceof android.view.ViewGroup) {
