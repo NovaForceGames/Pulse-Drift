@@ -9,7 +9,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   upload:
-    if: github.ref == 'refs/heads/ios-preparation' || github.ref == 'refs/heads/v1.1-offline-assets'
+    if: github.ref == 'refs/heads/ios-preparation' || github.ref == 'refs/heads/v1.1-offline-assets' || github.ref == 'refs/heads/ios-admob-1.1'
     runs-on: macos-26-intel
     environment: ios-distribution
     timeout-minutes: 30
