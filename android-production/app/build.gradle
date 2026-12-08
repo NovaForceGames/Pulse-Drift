@@ -1,7 +1,7 @@
 plugins { id 'com.android.application' }
 
 def explicitCode = providers.gradleProperty('PULSE_VERSION_CODE').orNull
-def code = explicitCode ?: '110'
+def code = explicitCode ?: '111'
 if (!(code ==~ /[1-9][0-9]{0,9}/) || code.toLong() <= 2 || code.toLong() > 2100000000L) {
     throw new GradleException('Choose a valid Play version code above the checked-in closed-test code (2).')
 }
@@ -33,7 +33,7 @@ android {
         applicationId 'games.novaforce.pulsedrift'
         minSdk 24
         targetSdk 36
-        versionName '1.1'
+        versionName '1.1.1'
         versionCode code.toInteger()
     }
     sourceSets {

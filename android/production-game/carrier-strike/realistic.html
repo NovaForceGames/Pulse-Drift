@@ -21,24 +21,29 @@ button{padding:8px 10px!important;font-size:12px!important;border-radius:8px!imp
 #radarInfo{width:76px!important;top:122px!important;bottom:auto!important;right:10px!important;font-size:9px!important}
 #turnBtn{left:52px!important;bottom:204px!important}
 #pasBtn{left:52px!important;bottom:258px!important}
-#frenBtn{right:10px!important;bottom:156px!important}
-#fireBtn{right:10px!important;bottom:66px!important;min-width:76px;min-height:38px}
-#modeBtn{right:10px!important;bottom:110px!important;min-width:76px}
 #radar{right:104px!important}
 #radarInfo{right:104px!important}
 #sumEl{top:40px;font-size:12px;padding:6px 12px;line-height:1.35}
 #setPanel{top:84px;max-height:48vh}
 }
 
-#fireBtn{box-sizing:border-box!important;width:76px!important;height:76px!important;min-width:0!important;min-height:0!important;border-radius:50%!important;padding:4px!important;font-size:12px!important;right:16px!important;bottom:150px!important;touch-action:none}
-#modeBtn{right:104px!important;bottom:166px!important;min-width:68px!important;padding:10px!important}
-@media (orientation:landscape) and (max-height:600px){#fireBtn{width:72px!important;height:72px!important;right:14px!important;bottom:80px!important}#modeBtn{right:100px!important;bottom:98px!important}#frenBtn{right:14px!important;bottom:166px!important}}
+/* The landing and flight controls share one layout slot, never absolute overlays. */
+#phaseControls{position:fixed;z-index:10;right:max(12px,env(safe-area-inset-right));bottom:calc(160px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:flex-end;gap:5px;max-width:calc(100vw - 62px - env(safe-area-inset-left) - env(safe-area-inset-right));pointer-events:none}
+#phaseControls button{position:static;min-height:44px;max-width:100px;padding:4px 7px!important;font-size:11px!important;line-height:1.12;text-align:center;color:white;border:1px solid white;border-radius:10px;touch-action:none;pointer-events:auto}
+#phaseControls button[hidden]{display:none!important}
+#phaseControls #fireBtn{width:74px;height:56px;background:#8c2929}
+#phaseControls #modeBtn{min-width:62px;background:#173b50}
+#phaseControls #frenBtn{background:#7a4a12}
+#phaseControls #pasBtn{background:#8c2929}
+@media(orientation:landscape) and (max-height:600px){
+#phaseControls{right:max(108px,calc(96px + env(safe-area-inset-right)));bottom:calc(96px + env(safe-area-inset-bottom))}
+}
 @media(orientation:portrait){#radar{top:auto!important;bottom:calc(260px + env(safe-area-inset-bottom))!important;right:16px!important;width:100px!important;height:100px!important}#radarInfo{top:auto!important;bottom:calc(230px + env(safe-area-inset-bottom))!important;right:16px!important;width:120px!important;font-size:10px!important;line-height:1.15}}#careerBrief{font-size:11px;color:#d5f3b5;margin:3px 0}
 @media(orientation:landscape){
 #radar{top:44px!important;bottom:auto!important;right:10px!important;width:84px!important;height:84px!important}
 #radarInfo{top:160px!important;bottom:auto!important;right:10px!important;width:84px!important}
 }
-</style><div id="hud"><b>CARRIER STRIKE</b> <button id="setBtn" aria-label="Settings">&#9881;</button><div id="setPanel" style="display:none"></div><p id="radioText" style="color:#d5f3b5"></p><p id="status">3D motoru yükleniyor…</p><p id="audioStatus" role="status" hidden></p><button id="sound">SES AÇ</button> <button id="testSound">SES TESTİ</button> <button id="musicBtn">MÜZİK: AÇIK</button> <a href="./">Eski oyuna dön</a></div><div id="controls"><div id="stick"><div id="knob"></div></div><button id="mission" style="display:none">GÖREV: VURUŞ</button><button id="fmode">MOD: MANUEL</button><button id="camera">KAMERA: DIŞ</button><button id="gear">TAKIM: OTO</button><button id="launch">KALKIŞ</button></div><div id="thrWrap"><div id="thrFill"></div><span>GAZ</span></div><canvas id="radar" width="116" height="116" style="position:fixed;top:auto;bottom:calc(155px + env(safe-area-inset-bottom));right:112px;left:auto;transform:none;z-index:60;pointer-events:none;display:none"></canvas><div id="radarInfo" style="position:fixed;top:auto;bottom:calc(139px + env(safe-area-inset-bottom));right:112px;left:auto;transform:none;z-index:60;pointer-events:none;display:none;font:700 11px system-ui;color:#cfe8ff;text-shadow:0 1px 3px #000;white-space:nowrap"></div><div id="cockpit"></div><div id="sight" style="position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);width:92px;height:92px;border:2px solid rgba(120,255,140,.85);border-radius:50%;display:none;pointer-events:none;z-index:55"><div style="position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;background:#7dff8c;border-radius:50%"></div><div style="position:absolute;left:50%;top:6px;width:2px;height:22px;margin-left:-1px;background:#7dff8c"></div><div style="position:absolute;left:50%;bottom:6px;width:2px;height:22px;margin-left:-1px;background:#7dff8c"></div><div style="position:absolute;top:50%;left:6px;height:2px;width:22px;margin-top:-1px;background:#7dff8c"></div><div style="position:absolute;top:50%;right:6px;height:2px;width:22px;margin-top:-1px;background:#7dff8c"></div></div><div id="error">3D motoru yüklenemedi. İnternet bağlantısını veya WebGL desteğini kontrol et. <a href="./">Eski oyun</a></div><script>
+</style><div id="hud"><b>CARRIER STRIKE</b> <button id="setBtn" aria-label="Settings">&#9881;</button><div id="setPanel" style="display:none"></div><p id="radioText" style="color:#d5f3b5"></p><p id="status">3D motoru yükleniyor…</p><p id="audioStatus" role="status" hidden></p><button id="sound">SES AÇ</button> <button id="testSound">SES TESTİ</button> <button id="musicBtn">MÜZİK: AÇIK</button> <a href="./">Eski oyuna dön</a></div><div id="phaseControls" role="group" aria-label="Flight controls"></div><div id="controls"><div id="stick"><div id="knob"></div></div><button id="mission" style="display:none">GÖREV: VURUŞ</button><button id="fmode">MOD: MANUEL</button><button id="camera">KAMERA: DIŞ</button><button id="gear">TAKIM: OTO</button><button id="launch">KALKIŞ</button></div><div id="thrWrap"><div id="thrFill"></div><span>GAZ</span></div><canvas id="radar" width="116" height="116" style="position:fixed;top:auto;bottom:calc(155px + env(safe-area-inset-bottom));right:112px;left:auto;transform:none;z-index:60;pointer-events:none;display:none"></canvas><div id="radarInfo" style="position:fixed;top:auto;bottom:calc(139px + env(safe-area-inset-bottom));right:112px;left:auto;transform:none;z-index:60;pointer-events:none;display:none;font:700 11px system-ui;color:#cfe8ff;text-shadow:0 1px 3px #000;white-space:nowrap"></div><div id="cockpit"></div><div id="sight" style="position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);width:92px;height:92px;border:2px solid rgba(120,255,140,.85);border-radius:50%;display:none;pointer-events:none;z-index:55"><div style="position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;background:#7dff8c;border-radius:50%"></div><div style="position:absolute;left:50%;top:6px;width:2px;height:22px;margin-left:-1px;background:#7dff8c"></div><div style="position:absolute;left:50%;bottom:6px;width:2px;height:22px;margin-left:-1px;background:#7dff8c"></div><div style="position:absolute;top:50%;left:6px;height:2px;width:22px;margin-top:-1px;background:#7dff8c"></div><div style="position:absolute;top:50%;right:6px;height:2px;width:22px;margin-top:-1px;background:#7dff8c"></div></div><div id="error">3D motoru yüklenemedi. İnternet bağlantısını veya WebGL desteğini kontrol et. <a href="./">Eski oyun</a></div><script>
 function fail(e){document.querySelector('#error').style.display='block';document.querySelector('#error').style.zIndex=10;document.querySelector('#status').textContent=(navigator.language||'en').toLowerCase().startsWith('tr')?'3D başlatılamadı':'3D failed to start';document.querySelector('#error').prepend(document.createTextNode(String(e)+' — '))}
 let renderBootTimer=setTimeout(()=>{window.renderBootExpired=true;fail(new Error((navigator.language||'en').toLowerCase().startsWith('tr')?'Motor yükleme zaman aşımı':'Engine loading timeout'))},12000);
 </script><script type="module">var __defProp = Object.defineProperty;
@@ -32343,21 +32348,30 @@ var init_OutputPass = __esm({
     }, startMusic = function() {
       if (musicOn || !audio) return;
       musicOn = true;
+      const context = audio;
       if (nativeMusic) {
-        // Reuse the already-running iOS player; start is idempotent across pages.
+        // The standalone iOS player already owns this exact bundled asset.
+        // Do not depend on a second file:// fetch/decode to hear RETURN.
         nativeMusic.postMessage({action:"start", level: musicEnabled && soundOn && !paused && !recoveryAudio() ? (sector === 4 ? 0.22 : 0.34) * 0.65 : 0});
         musicDirector(performance.now());
         return;
       }
-      const context = audio;
+      carrierMusicBuffer = fetch("audio/music-action.mp3").then(response => {
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        return response.arrayBuffer();
+      }).then(bytes => {
+        if (!bytes.byteLength) throw new Error("Empty music asset");
+        return context.decodeAudioData(bytes);
+      }).catch(error => {
+        console.warn("Carrier Strike music unavailable:", error.message);
+        carrierMusicBuffer = null;
+        return null;
+      });
       musicGain = context.createGain();
       musicGain.gain.value = musicEnabled ? 0.34 : 0;
       musicGain.connect(AM ? AM.music : master);
-      carrierMusicBytes.then(bytes => {
-        if (!bytes || !bytes.byteLength) throw new Error("Empty music asset");
-        return context.decodeAudioData(bytes);
-      }).then(buf => {
-        if (audio !== context || !musicOn) return;
+      carrierMusicBuffer.then(buf => {
+        if (!buf || audio !== context || !musicOn) return;
         actBuf = buf;
         const src = context.createBufferSource();
         src.buffer = buf;
@@ -32365,17 +32379,25 @@ var init_OutputPass = __esm({
         src.connect(musicGain);
         src.start();
         console.info("Carrier Strike music ready:", buf.duration);
-      }).catch(error => console.warn("Carrier Strike music unavailable:", error.message));
+      });
       // No synthesized percussion or repeating fallback soundtrack.
     }, musicDirector = function(now2) {
       if (!musicOn || !audio || (!nativeMusic && !musicGain)) return;
+      if (nativeMusic && updateNativeRecoveryMusic(now2)) return;
+      if (!nativeMusic) updateRecoveryMusic();
       const duck = radioBusy || radioQueue.length > 0;
-      const base = musicEnabled && soundOn && !paused && !recoveryAudio() ? sector === 4 ? 0.22 : 0.34 : 0;
+      // Keep the original flight bed muted until a departing recovery stem
+      // finishes fading: two copies of the same track must not overlap.
+      const base = musicEnabled && soundOn && !paused && !recoveryAudio() && !fadingRecovery ? sector === 4 ? 0.22 : 0.34 : 0;
       const level = duck ? base * 0.3 : base;
       if (musicGainTarget !== level) {
         musicGainTarget = level;
         if (nativeMusic) nativeMusic.postMessage({action:"level", level:level * 0.65});
-        else musicGain.gain.setTargetAtTime(level, audio.currentTime, duck ? 0.07 : 0.4);
+        else if (isRecoveryMusicPhase() && level === 0) {
+          const t = audio.currentTime;
+          holdRecoveryGain(musicGain.gain, t);
+          musicGain.gain.linearRampToValueAtTime(0, t + 0.12);
+        } else musicGain.gain.setTargetAtTime(level, audio.currentTime, duck ? 0.07 : 0.4);
       }
     }, audioStart = function(enableSound = false) {
       if (!audio) {
@@ -33410,7 +33432,6 @@ var init_OutputPass = __esm({
         effects.push(smoke ? { m, v: new T.Vector3((Math.random() - 0.5) * 9, 10 + Math.random() * 8, (Math.random() - 0.5) * 9), life: 2.2, max: 2.2, kind: "smoke", size: 1.2 } : { m, v: new T.Vector3((Math.random() - 0.5) * 34, Math.random() * 24, (Math.random() - 0.5) * 34), life: 1.2, max: 1.2 });
       }
     }, updateLock = function() {
-      modeBtn.style.display = phase === "flight" || returnCombat() ? "block" : "none";
       airCue.style.display = "none";
       if (!weaponsReady()) {
         locked = null;
@@ -33651,6 +33672,7 @@ var init_OutputPass = __esm({
       jet.position.y = Math.max(42, jet.position.y);
       document.querySelector("#launch").textContent = L("GER\u0130 D\xD6N");
       radio(manual ? "Pilot: Eagle One, going around.|Kule: Roger, Eagle One. Climb to pattern altitude and rejoin." : "Kule: Eagle One, wave off, wave off! Climb and go around.|Pilot: Going around, Eagle One.");
+      musicDirector(performance.now());
     }, collisionCrash = function() {
       if (phase === "crashed") return;
       collisionCause = true;
@@ -33671,14 +33693,19 @@ var init_OutputPass = __esm({
           if (sy2 > 4 && sy2 < 60 && sx2 < 200 && sz < 200) obstacleBounds.push(b);
         }
       });
-    }, assistClearance = function(x, z) {
+    }, assistClearance = function(x, z, margin = 35, includeCity = true) {
       let dx = -Math.sin(headingA), dz = -Math.cos(headingA), look = Math.max(40, speed * 2), top = 0;
       for (let d = 0; d <= look; d += 5) {
         let px2 = x + dx * d, pz2 = z + dz * d;
-        top = Math.max(top, islandHeight(px2, pz2));
+        // Recovery crosses both scenery islands; sample the same terrain
+        // surfaces as the game collision check along the look-ahead.
+        const cityZ = pz2 + 1450;
+        const ground = pz2 < -2700 ? islandHeight(px2, pz2)
+          : includeCity && Math.abs(px2) < 950 && Math.abs(cityZ) < 900 ? height(px2, cityZ) : 0;
+        top = Math.max(top, ground);
         for (let b of obstacleBounds) if (px2 >= b.min.x - 12 && px2 <= b.max.x + 12 && pz2 >= b.min.z - 12 && pz2 <= b.max.z + 12) top = Math.max(top, b.max.y);
       }
-      return top + 35;
+      return top + margin;
     }, drawRadar = function() {
       careerBrief.style.display = phase === "flight" || phase === "return" || phase === "approach" || phase === "rollout" ? "none" : "block";
       const showR = phase === "flight" || phase === "return" || phase === "approach";
@@ -34072,7 +34099,7 @@ var init_OutputPass = __esm({
           const departureAssist = fmode === "DESTEK" && sector === 0 && jet.position.z > -550;
           jet.position.y = Math.max(departureAssist ? floor : -10, Math.min(250, jet.position.y + Math.sin(pitchA) * Math.max(speed, 18) * dt - sink * dt));
           if (jet.position.z < -2500) {
-            let clearance = assistClearance(jet.position.x, jet.position.z);
+            let clearance = assistClearance(jet.position.x, jet.position.z, 35, false);
             if (jet.position.y < clearance && performance.now() - warnAt > 2500) {
               warnAt = performance.now();
               document.querySelector("#radioText").textContent = LANG === "tr" ? "D\u0130KKAT \u2014 ARAZ\u0130YE YAKIN" : "CAUTION \u2014 TERRAIN";
@@ -34110,8 +34137,11 @@ var init_OutputPass = __esm({
           }
           vRateS += (vT - vRateS) * (1 - Math.exp(-dt * (phase === "approach" ? 3.5 : 8)));
           if (phase === "approach" && jet.position.z < -60) vRateS = Math.max(vRateS, -20);
-          if (recoveryAssist() && jet.position.z < -2700) {
+          if (recoveryAssist()) {
             floor = Math.max(floor, assistClearance(jet.position.x, jet.position.z));
+          } else if (phase === "approach" && fmode === "DESTEK" && jet.position.z < -180) {
+            // The scripted final descends only as terrain and props permit.
+            floor = Math.max(floor, assistClearance(jet.position.x, jet.position.z, 12));
           }
           if (fmode !== "DESTEK" && !onDeck) floor = -10;
           jet.position.y = Math.max(floor, Math.min(220, jet.position.y + vRateS * dt));
@@ -34204,14 +34234,10 @@ var init_OutputPass = __esm({
           const { x, z } = jet.position;
           if (returnLeg === "final" && z >= -180) returnLeg = "outbound";
           if (returnLeg === "outbound" && Math.hypot(x, z - returnWaypointZ) <= 105) returnLeg = "final";
-          const lookAhead = Math.max(160, speed * 4);
-          const course = returnLeg === "outbound"
-            ? Math.atan2(x, z - returnWaypointZ)
-            : Math.PI - Math.atan2(x, lookAhead);
-          const delta = headingError(course);
+          const delta = headingError(recoveryCourse(x, z));
           const rate = Math.min(0.95, Math.max(0.35, 42 / Math.max(speed, 20)));
-          // A pilot input overrides assisted steering during recovery.
-          const turn = recoveryAssist() && Math.abs(sx) < 0.12
+          // Only a deliberate, currently held input overrides ASSIST.
+          const turn = recoveryAssist() && !recoverySteeringOverride()
             ? Math.max(-rate, Math.min(rate, delta * 1.8))
             : -sx * rate;
           headingA += turn * dt;
@@ -34324,7 +34350,7 @@ var init_OutputPass = __esm({
         cam.lookAt(jet.position.clone().add(new T.Vector3(0, 0, -30 * heading)));
       }
       drawRadar();
-      document.querySelector("#status").textContent = L("\u0130STANBUL \xB7 MARMARA \xB7 HIZ ") + Math.round(speed) + L(" \xB7 \u0130RT\u0130FA ") + Math.round(jet.position.y) + L(" \xB7 GAZ %") + Math.round(throttle * 100) + " \xB7 " + L(fmode) + " \xB7 " + { deck: L("Kalk\u0131\u015Fa haz\u0131r \xB7 G\xD6REV se\xE7, GAZ ver, KALKI\u015E"), roll: speed >= 45 ? L("STICK \xC7EK \xB7 HAVALAN") : L("G\xFCvertede h\u0131zlan\u0131yor \xB7 VR 45"), flight: speed < 22 ? L("\u26A0 STALL \xB7 GAZ VER") : L("U\xE7u\u015F \xB7 GER\u0130 D\xD6N ile yakla\u015F"), return: (LANG === "tr" ? "Gemiye d\xF6n\xFC\u015F \xB7 " : "Returning to carrier \xB7 ") + Math.round(Math.hypot(jet.position.x, jet.position.z)) + " m \xB7 " + (LANG === "tr" ? "Pist hizas\u0131n\u0131 bekle" : "Wait for alignment"), approach: L("H\u0130ZA ") + (Math.abs(jet.position.x) < 8 ? L("MERKEZDE \u2713") : jet.position.x < 0 ? L("SOLA KAY") : L("SA\u011EA KAY")) + L(" \xB7 HIZ ") + (speed <= 48 ? L("UYGUN \u2713") : L("\xC7OK Y\xDCKSEK \u26A0")) + " \xB7 " + (jet.position.y > 10 + Math.max(0, -jet.position.z - 130) * 0.055 + 18 ? L("\u26A0 Y\xDCKSEKS\u0130N \xB7 AL\xC7AL") : jet.position.z < -160 && jet.position.y < 10 + Math.max(0, -jet.position.z - 130) * 0.055 - 12 ? L("\u26A0 AL\xC7AKSIN \xB7 GAZ VER") : L("yava\u015F\xE7a al\xE7al")) + L(" \xB7 HAVA FREN\u0130 yava\u015Flat\u0131r, PAS GE\xC7 g\xFCvenli \xE7\u0131k\u0131\u015F"), rollout: brakeHeld ? L("FRENLEME (FREN bas\u0131l\u0131)") : L("Frenleme \xB7 FREN d\xFC\u011Fmesini bas\u0131l\u0131 tut"), landed: L("\u0130ni\u015F tamamland\u0131") + (lastGrade ? " \xB7 " + lastGrade : "") + (bestScore ? L(" \xB7 REKOR ") + bestScore : ""), crashed: L("KAZA \xB7 Yeniden kalk\u0131\u015F") }[phase] + (missionType === "ZAMAN" && (phase === "flight" || phase === "return" || phase === "roll" || phase === "approach") ? " \xB7 \u23F1 " + Math.max(0, Math.ceil(missionTime)) + " sn" : "") + " \xB7 FPS " + fpsShow;
+      document.querySelector("#status").textContent = L("\u0130STANBUL \xB7 MARMARA \xB7 HIZ ") + Math.round(speed) + L(" \xB7 \u0130RT\u0130FA ") + Math.round(jet.position.y) + L(" \xB7 GAZ %") + Math.round(throttle * 100) + " \xB7 " + L(fmode) + " \xB7 " + { deck: L("Kalk\u0131\u015Fa haz\u0131r \xB7 G\xD6REV se\xE7, GAZ ver, KALKI\u015E"), roll: speed >= 45 ? L("STICK \xC7EK \xB7 HAVALAN") : L("G\xFCvertede h\u0131zlan\u0131yor \xB7 VR 45"), flight: speed < 22 ? L("\u26A0 STALL \xB7 GAZ VER") : L("U\xE7u\u015F \xB7 GER\u0130 D\xD6N ile yakla\u015F"), return: (LANG === "tr" ? "Gemiye d\xF6n\xFC\u015F \xB7 " : "Returning to carrier \xB7 ") + Math.round(Math.hypot(jet.position.x, jet.position.z)) + " m \xB7 " + returnStatus(), approach: L("H\u0130ZA ") + (Math.abs(jet.position.x) < 8 ? L("MERKEZDE \u2713") : jet.position.x < 0 ? L("SOLA KAY") : L("SA\u011EA KAY")) + L(" \xB7 HIZ ") + (speed <= 48 ? L("UYGUN \u2713") : L("\xC7OK Y\xDCKSEK \u26A0")) + " \xB7 " + (jet.position.y > 10 + Math.max(0, -jet.position.z - 130) * 0.055 + 18 ? L("\u26A0 Y\xDCKSEKS\u0130N \xB7 AL\xC7AL") : jet.position.z < -160 && jet.position.y < 10 + Math.max(0, -jet.position.z - 130) * 0.055 - 12 ? L("\u26A0 AL\xC7AKSIN \xB7 GAZ VER") : L("yava\u015F\xE7a al\xE7al")) + L(" \xB7 HAVA FREN\u0130 yava\u015Flat\u0131r, PAS GE\xC7 g\xFCvenli \xE7\u0131k\u0131\u015F"), rollout: brakeHeld ? L("FRENLEME (FREN bas\u0131l\u0131)") : L("Frenleme \xB7 FREN d\xFC\u011Fmesini bas\u0131l\u0131 tut"), landed: L("\u0130ni\u015F tamamland\u0131") + (lastGrade ? " \xB7 " + lastGrade : "") + (bestScore ? L(" \xB7 REKOR ") + bestScore : ""), crashed: L("KAZA \xB7 Yeniden kalk\u0131\u015F") }[phase] + (missionType === "ZAMAN" && (phase === "flight" || phase === "return" || phase === "roll" || phase === "approach") ? " \xB7 \u23F1 " + Math.max(0, Math.ceil(missionTime)) + " sn" : "") + " \xB7 FPS " + fpsShow;
       for (let rotor of rotors) rotor.rotation.y += dt * 2;
       for (let c of crewAll) {
         c.p.position.x = c.x + Math.sin(now2 * 45e-5 + c.seed) * 2.2;
@@ -34343,8 +34369,11 @@ var init_OutputPass = __esm({
       returnCue.hidden = !showReturnCue;
       if (showReturnCue) {
         const { x, z } = jet.position;
-        returnArrow.style.transform = `rotate(${-headingError(Math.atan2(x, z))}rad)`;
-        returnDistance.textContent = `${LANG === "tr" ? "GEMİ" : "CARRIER"} · ${Math.round(Math.hypot(x, z))} m`;
+        returnArrow.style.transform = `rotate(${-headingError(recoveryCourse(x, z))}rad)`;
+        const cue = returnLeg === "outbound"
+          ? (LANG === "tr" ? "YAKLAŞMA NOKTASI" : "APPROACH POINT")
+          : (LANG === "tr" ? "PİST HİZASI" : "FINAL ALIGNMENT");
+        returnDistance.textContent = `${cue} · ${Math.round(Math.hypot(x, z))} m`;
       }
       alignBeam.visible = phase === "return" || phase === "approach";
       wDiv = sector === 4 ? 6 : 3;
@@ -34382,9 +34411,7 @@ var init_OutputPass = __esm({
       for (let { arm, k } of crew) arm.rotation.z = k * (0.7 + 0.55 * Math.sin(now2 * 3e-3));
       turnBtn.style.display = phase === "flight" && sector === 4 ? "block" : "none";
       missionBtn.style.display = phase === "deck" || phase === "landed" || phase === "crashed" ? "" : "none";
-      frenBtn.style.display = phase === "return" || phase === "approach" || phase === "rollout" ? "block" : "none";
-      frenBtn.textContent = phase !== "rollout" ? L("HAVA FREN\u0130") : L("FREN");
-      pasBtn.style.display = phase === "approach" || phase === "return" ? "block" : "none";
+      updatePhaseControls();
       thrWrap.style.opacity = fmode === "DESTEK" && (phase === "roll" || phase === "approach" || recoveryAssist()) ? 0.45 : 1;
       if (phase === "flight") {
         let z = jet.position.z;
@@ -34408,7 +34435,6 @@ var init_OutputPass = __esm({
         // No automatic U-turn, heading lock or terrain teleport in either flight mode.
       }
       document.querySelector("#testSound").style.display = launched ? "none" : "";
-      fireBtn.style.display = phase === "flight" || returnCombat() ? "block" : "none";
       if (sightEl) sightEl.style.display = view === 1 && (phase === "flight" || phase === "return") ? "block" : "none";
       if (launched && ["flight", "return", "approach"].includes(phase)) {
         let p2 = jet.position, z = p2.z + 1450, onDeck = phase === "approach" && Math.abs(p2.x) < 30 && p2.z > -130 && p2.z < 130;
@@ -34488,6 +34514,7 @@ var init_OutputPass = __esm({
         }
       }
       updateFinale(now2);
+      updateLandingLook(dt);
       if (bloom.enabled) composer.render(dt);
       else renderer.render(scene, cam);
       requestAnimationFrame(frame);
@@ -34854,9 +34881,18 @@ var init_OutputPass = __esm({
     fc.fill();
     const flagTex = new T.CanvasTexture(flagCanvas);
     flagTex.colorSpace = T.SRGBColorSpace;
-    const flagMat = new T.MeshBasicMaterial({ map: flagTex, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 });
-    const flag = mesh(jet, new T.PlaneGeometry(2.6, 1.73), flagMat, 0, 1.18, 0.4);
-    flag.rotation.x = -Math.PI / 2;
+    // The carrier/landmark flags keep their existing texture. The jet wears only
+    // a circular marking centered on each outward-facing vertical tail.
+    const roundelCanvas = document.createElement("canvas");
+    roundelCanvas.width = roundelCanvas.height = 256;
+    const rc = roundelCanvas.getContext("2d");
+    rc.fillStyle = "#e30a17";
+    rc.fillRect(0, 0, 256, 256);
+    rc.drawImage(flagCanvas, 120, 45, 390, 310, 0, 26, 256, 204);
+    const roundelTex = new T.CanvasTexture(roundelCanvas);
+    roundelTex.colorSpace = T.SRGBColorSpace;
+    const roundelMat = new T.MeshBasicMaterial({ map: roundelTex, side: T.FrontSide });
+    const roundelGeometry = new T.CircleGeometry(0.65, 32);
     const towerFlagGeo = new T.PlaneGeometry(3.6, 2.4, 18, 8);
     const towerFlag = mesh(maiden, towerFlagGeo, new T.MeshBasicMaterial({ map: flagTex, side: T.DoubleSide }), 1.8, 33.2, 0);
     towerFlag.frustumCulled = false;
@@ -34869,6 +34905,18 @@ var init_OutputPass = __esm({
       fin.setIndex([0, 1, 2, 0, 2, 3]);
       fin.computeVertexNormals();
       mesh(jet, fin, skin, 0, 0, 0);
+      const finRoot = new T.Vector3(k * 1, 0.6, 3);
+      const finFront = new T.Vector3(k * 1.9, 3.15, 4.1);
+      const finBack = new T.Vector3(k * 2, 3.15, 5.6);
+      const normal = finFront.clone().sub(finRoot).cross(finBack.clone().sub(finRoot)).normalize().multiplyScalar(k);
+      const right = new T.Vector3(0, 1, 0).cross(normal).normalize();
+      const up = normal.clone().cross(right).normalize();
+      const center = finRoot.clone().lerp(finFront, 0.56);
+      center.z = 4.62;
+      center.x += k * (center.z - (3 + 1.1 * 0.56)) / 15;
+      const roundel = mesh(jet, roundelGeometry, roundelMat, 0, 0, 0);
+      roundel.position.copy(center.addScaledVector(normal, 0.025));
+      roundel.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(right, up, normal));
       let intake = box(jet, k * 1.42, -0.18, -2.5, 0.75, 0.65, 1.7, edge);
       intake.rotation.y = k * 0.16;
       let dsi = mesh(jet, new T.SphereGeometry(1, 18, 12), skin, k * 1.52, 0.02, -3.15);
@@ -35042,10 +35090,108 @@ var init_OutputPass = __esm({
     const distantBattleLast = { boom: -Infinity, gun: -Infinity };
     let audio = null, master, engineGain, windGain, engineFilter, windFilter, tone, toneGain, soundOn = false;
     const nativeMusic = location.protocol === "file:" ? window.webkit?.messageHandlers?.gameMusic : null;
-    const carrierMusicBytes = nativeMusic ? null : fetch("audio/music-action.mp3").then(response => {
-      if (!response.ok) throw new Error("HTTP " + response.status);
-      return response.arrayBuffer();
-    }).catch(error => { console.warn("Carrier Strike music unavailable:", error.message); return null; });
+    let carrierMusicBuffer = null;
+    const isRecoveryMusicPhase = () => phase === "return" || phase === "approach" || phase === "rollout";
+    let recoveryMusic = null, fadingRecovery = null;
+    let nativeRecoveryActive = false, nativeRecoveryFadeUntil = 0;
+    function updateNativeRecoveryMusic(now2) {
+      const audible = musicEnabled && soundOn && !paused;
+      if (isRecoveryMusicPhase()) {
+        nativeRecoveryFadeUntil = 0;
+        const level = audible ? (radioBusy || radioQueue.length > 0 ? 0.035 : 0.13) * 0.65 : 0;
+        if (!nativeRecoveryActive && audible) {
+          nativeRecoveryActive = true;
+          musicGainTarget = level;
+          nativeMusic.postMessage({action:"recovery", level});
+        } else if (musicGainTarget !== level) {
+          musicGainTarget = level;
+          nativeMusic.postMessage({action:"level", level});
+        }
+        return true;
+      }
+      if (nativeRecoveryActive) {
+        nativeRecoveryActive = false;
+        nativeRecoveryFadeUntil = now2 + (audible ? 340 : 0);
+        musicGainTarget = 0;
+        nativeMusic.postMessage({action:audible ? "recovery-end" : "level", level:0});
+      }
+      if (now2 >= nativeRecoveryFadeUntil) return false;
+      if (!audible) {
+        nativeRecoveryFadeUntil = 0;
+        nativeMusic.postMessage({action:"level", level:0});
+      }
+      return true;
+    }
+    function holdRecoveryGain(param, time) {
+      if (typeof param.cancelAndHoldAtTime === "function") param.cancelAndHoldAtTime(time);
+      else {
+        const current = param.value;
+        param.cancelScheduledValues(time);
+        param.setValueAtTime(current, time);
+      }
+    }
+    function updateRecoveryMusic() {
+      const audible = musicEnabled && soundOn && !paused;
+      if (fadingRecovery && (!audible || isRecoveryMusicPhase())) {
+        const t = audio.currentTime;
+        const param = fadingRecovery.gain.gain;
+        param.cancelScheduledValues(t);
+        param.setValueAtTime(0, t);
+      }
+      if (!isRecoveryMusicPhase()) {
+        if (!recoveryMusic) return;
+        const old = recoveryMusic;
+        recoveryMusic = null; // invalidate any pending decode before it can start
+        if (!old.source) return;
+        const t = audio.currentTime;
+        fadingRecovery = old;
+        holdRecoveryGain(old.gain.gain, t);
+        old.gain.gain.linearRampToValueAtTime(0, t + 0.32);
+        old.source.stop(t + 0.33);
+        return;
+      }
+      if (!carrierMusicBuffer || !audio) return;
+      const duck = radioBusy || radioQueue.length > 0;
+      // Keep the bed under the procedural and recorded sound effects.
+      const level = audible ? (duck ? 0.035 : 0.13) : 0;
+      recoveryMusic ??= { pending: false, source: null, level: -1 };
+      const state = recoveryMusic;
+      if (state.source) {
+        if (state.level !== level) {
+          state.level = level;
+          const t = audio.currentTime;
+          holdRecoveryGain(state.gain.gain, t);
+          if (!audible) state.gain.gain.setValueAtTime(0, t);
+          else state.gain.gain.setTargetAtTime(level, t, duck ? 0.04 : 0.18);
+        }
+        return;
+      }
+      if (!audible || state.pending) return;
+      state.pending = true;
+      const context = audio;
+      carrierMusicBuffer.then(buf => {
+        state.pending = false;
+        if (!buf || recoveryMusic !== state || audio !== context || !isRecoveryMusicPhase()) return;
+        if (!musicEnabled || !soundOn || paused) return;
+        const source = context.createBufferSource();
+        const gain = context.createGain();
+        source.buffer = buf;
+        source.loop = true; // only while the recovery phase is active
+        gain.gain.value = 0;
+        source.connect(gain);
+        gain.connect(AM ? AM.music : master);
+        source.onended = () => {
+          if (fadingRecovery === state) fadingRecovery = null;
+          source.disconnect();
+          gain.disconnect();
+        };
+        state.source = source;
+        state.gain = gain;
+        // Let the existing native/Web Audio bed finish its 120 ms handoff.
+        source.start(context.currentTime + 0.13, 0);
+        updateRecoveryMusic();
+      }).catch(error => console.warn("Carrier Strike recovery music unavailable:", error.message));
+    }
     let musicGainTarget = -1;
     let musicOn = false, bootTried = false, musicGain = null, intGain = null, drumGain = null, bassGain = null, leadGain = null, actGain = null, actBuf = null, mStep = 0, mNext = 0, padOsc = [], padGain = null, musicEnabled = true, mSection = "deck", mBpm = 100, mBpmT = 100;
     const CHORDS = [[73.42, 146.83, 174.61, 220], [58.27, 116.54, 146.83, 174.61], [87.31, 174.61, 220, 261.63], [65.41, 130.81, 164.81, 196]];
@@ -35291,6 +35437,9 @@ var init_OutputPass = __esm({
         document.querySelector("#launch").textContent = L("GER\u0130 D\xD6N");
       } else if (phase === "flight") {
         phase = "return";
+        // Release carry-over input from the sortie. A new intentional
+        // stick gesture can take control immediately.
+        if (recoveryAssist()) release();
         flushRadio();
         turnTime = 0;
         turnSettle = 0;
@@ -35299,9 +35448,10 @@ var init_OutputPass = __esm({
         if (recoveryAssist()) jet.position.y = Math.max(35, jet.position.y);
         radio("Pilot: Sea Giant, Eagle One, two zero miles out, requesting Case One recovery.|Kule: Eagle One, Sea Giant. Case One approved. Report see me at one zero.|Pilot: Wilco, Eagle One.");
         document.querySelector("#launch").textContent = L("\u0130N\u0130\u015E TAKIMI");
+        musicDirector(performance.now());
       } else if (phase === "return") {
         if (!linedUpForApproach()) {
-          document.querySelector("#radioText").textContent = LANG === "tr" ? "Pist hizas\u0131na d\xF6n\xFC\u015F s\xFCr\xFCyor." : "Returning to runway alignment.";
+          document.querySelector("#radioText").textContent = returnStatus();
           return;
         }
         phase = "approach";
@@ -35350,11 +35500,13 @@ var init_OutputPass = __esm({
       if (e.key === "s" || e.key === "S") throttle = Math.max(0, throttle - 0.08);
       thrFill.style.height = throttle * 100 + "%";
     });
+    const phaseControls = document.querySelector("#phaseControls");
+    const gearBtn = document.querySelector("#gear");
     const frenBtn = document.createElement("button");
     frenBtn.id = "frenBtn";
     frenBtn.textContent = L("FREN");
-    frenBtn.style.cssText = "position:fixed;right:18px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:10;background:#7a4a12;color:white;padding:16px;border:1px solid white;border-radius:12px;font-weight:bold;display:none";
-    document.body.appendChild(frenBtn);
+    frenBtn.hidden = true;
+    phaseControls.appendChild(frenBtn);
     frenBtn.onpointerdown = (e) => {
       e.preventDefault();
       brakeHeld = true;
@@ -35590,16 +35742,16 @@ var init_OutputPass = __esm({
     const fireBtn = document.createElement("button");
     fireBtn.id = "fireBtn";
     fireBtn.textContent = L("ATE\u015E");
-    fireBtn.style.cssText = "position:fixed;right:18px;bottom:245px;z-index:10;background:#8c2929;color:white;padding:16px;border:1px solid white;border-radius:12px;font-weight:bold";
-    document.body.appendChild(fireBtn);
+    fireBtn.hidden = true;
+    phaseControls.appendChild(fireBtn);
     let nextBattleSnd = 0, warGain = null;
     let lastGH = 0;
     let weapon = "MISSILE", locked = null;
     const modeBtn = document.createElement("button");
     modeBtn.id = "modeBtn";
-    modeBtn.style.cssText = "position:fixed;right:18px;bottom:315px;z-index:10;padding:12px;border-radius:10px;background:#173b50;color:white;border:1px solid white";
     modeBtn.textContent = L("F\xDCZE");
-    document.body.appendChild(modeBtn);
+    modeBtn.hidden = true;
+    phaseControls.appendChild(modeBtn);
     modeBtn.onclick = () => {
       weapon = weapon === "MISSILE" ? "GUN" : "MISSILE";
       modeBtn.textContent = weapon === "MISSILE" ? L("F\xDCZE") : L("MAK\u0130NEL\u0130");
@@ -35616,6 +35768,19 @@ var init_OutputPass = __esm({
     const recoveryAssist = () => fmode === "DESTEK" && phase === "return";
     const headingError = (course) => Math.atan2(Math.sin(course - headingA), Math.cos(course - headingA));
     const linedUpForApproach = () => jet.position.z < -180 && Math.abs(jet.position.x) < 45 && Math.abs(headingError(Math.PI)) <= 0.35;
+    const recoverySteeringOverride = () => id !== null && Math.abs(jx) >= 0.22;
+    const recoveryCourse = (x, z) => returnLeg === "outbound"
+      ? Math.atan2(x, z - returnWaypointZ)
+      : Math.PI - Math.atan2(x, Math.max(160, speed * 4));
+    const returnStatus = () => {
+      if (fmode === "MANUEL") {
+        if (linedUpForApproach()) return LANG === "tr" ? "Hiza tamam · İniş takımı" : "Aligned · Press GEAR DOWN";
+        return LANG === "tr" ? "Oku izle veya DESTEK'i seç" : "Follow the arrow or select ASSIST";
+      }
+      if (recoverySteeringOverride()) return LANG === "tr" ? "Manuel yön · Destek için kolu bırak" : "Manual steering · Release stick for ASSIST";
+      if (returnLeg === "outbound") return LANG === "tr" ? "Yaklaşma noktasına dönülüyor" : "Turning to the approach point";
+      return LANG === "tr" ? "Pist hizası yakalanıyor" : "Aligning with the carrier";
+    };
     const canCombat = () => phase === "flight" && sector === 4 || returnCombat();
     const canFire = () => (phase === "flight" && sector >= 2) || returnCombat();
     const weaponsReady = () => launched && !paused && canFire() && turnTime <= 0 && turnSettle <= 0;
@@ -35699,11 +35864,28 @@ var init_OutputPass = __esm({
     const pasBtn = document.createElement("button");
     pasBtn.id = "pasBtn";
     pasBtn.textContent = L("PAS GE\xC7");
-    pasBtn.style.cssText = "position:fixed;left:58px;bottom:calc(255px + env(safe-area-inset-bottom));z-index:10;padding:12px;border-radius:10px;background:#8c2929;color:white;border:1px solid white;font-weight:bold;display:none";
-    document.body.appendChild(pasBtn);
+    pasBtn.hidden = true;
+    phaseControls.appendChild(pasBtn);
     pasBtn.onclick = () => {
       if (phase === "approach" || phase === "return") goAround(true);
     };
+    phaseControls.appendChild(gearBtn);
+    let controlsPhase = null;
+    const updatePhaseControls = () => {
+      if (controlsPhase === phase) return;
+      controlsPhase = phase;
+      const outbound = phase === "flight";
+      const landing = phase === "return" || phase === "approach";
+      const braking = landing || phase === "rollout";
+      fireBtn.hidden = modeBtn.hidden = !outbound;
+      gearBtn.hidden = !landing;
+      frenBtn.hidden = !braking;
+      pasBtn.hidden = !landing;
+      frenBtn.textContent = phase === "rollout" ? L("FREN") : L("HAVA FRENİ");
+      if (!outbound) fireHeld = false;
+      if (!braking) brakeHeld = false;
+    };
+    updatePhaseControls();
     let collisionCause = false;
     const obstacleBounds = [];
     for (let grp of [base, ortakoy, maiden, land]) addBounds(grp);
@@ -35744,6 +35926,137 @@ var init_OutputPass = __esm({
     finaleStyle.textContent += ' body.cs-finale #pause{visibility:hidden!important} #csFinalPanel[data-done="1"]{top:8px!important;bottom:8px!important;transform:none!important;max-height:none!important;width:min(280px,42vw)!important;padding:8px 10px!important;font-size:12px;line-height:1.25;overscroll-behavior:contain} #csFinalPanel[data-done="1"] h2{font-size:16px;margin:4px 0} #csFinalPanel[data-done="1"] p{margin:5px 0} #csFinalPanel[data-done="1"] button{padding:5px!important;margin:4px 0 0!important;font-size:11px!important} #csFinalPanel[data-done="1"] hr{margin:5px 0} @media(orientation:portrait){#csFinalPanel[data-done="1"]{top:auto!important;bottom:8px!important;left:8px!important;right:8px!important;width:auto!important;max-height:48dvh!important}}';
     document.head.appendChild(finaleStyle);
     const panelNormal = finalPanel.style.cssText;
+
+    // Presentation-only view: the landing cinematic and debrief keep ticking.
+    const landingLookStyle = document.createElement("style");
+    landingLookStyle.textContent = `
+      #landingLookHUD { position:fixed; z-index:91; left:max(12px,env(safe-area-inset-left)); bottom:max(16px,env(safe-area-inset-bottom)); pointer-events:none }
+      #landingLookHint,#landingLookReset { color:#fff; background:#132c41ee; border:1px solid #9ebacb; border-radius:10px; padding:8px 12px; font:600 13px system-ui }
+      #landingLookReset { pointer-events:auto; min-height:44px }
+      #landingLookHUD[hidden],#landingLookHint[hidden],#landingLookReset[hidden] { display:none!important }
+      canvas.landing-look { cursor:grab }
+      canvas.landing-look.is-grabbing { cursor:grabbing }
+      @media (orientation:portrait) { #landingLookHUD { top:max(28dvh,calc(env(safe-area-inset-top) + 90px)); bottom:auto } }
+    `;
+    document.head.appendChild(landingLookStyle);
+    const landingLookHUD = document.createElement("div");
+    landingLookHUD.id = "landingLookHUD";
+    landingLookHUD.hidden = true;
+    const landingLookHint = document.createElement("span");
+    landingLookHint.id = "landingLookHint";
+    landingLookHint.textContent = LANG === "tr" ? "Çevreye bakmak için sürükle" : "Drag to look around";
+    const landingLookReset = document.createElement("button");
+    landingLookReset.id = "landingLookReset";
+    landingLookReset.type = "button";
+    landingLookReset.textContent = LANG === "tr" ? "Normal görünüm" : "Normal view";
+    landingLookReset.hidden = true;
+    landingLookHUD.append(landingLookHint, landingLookReset);
+    document.body.appendChild(landingLookHUD);
+
+    const landingCanvas = renderer.domElement;
+    const orbitEntryPos = new T.Vector3(), orbitEntryQuat = new T.Quaternion();
+    const normalPos = new T.Vector3(), normalQuat = new T.Quaternion();
+    const orbitLift = 2;
+    const minOrbitPitch = T.MathUtils.degToRad(4), maxOrbitPitch = T.MathUtils.degToRad(68);
+    const orbitPitch = (angle) => T.MathUtils.clamp(angle, minOrbitPitch, maxOrbitPitch);
+    const canLandingLook = () => !paused && !launched && speed === 0 && safeLanding();
+    let orbitReady = false, orbitActive = false, orbitEnter = 0;
+    let orbitPointer = null, orbitX = 0, orbitY = 0, orbitYaw = 0, orbitElevation = 0;
+    let goalYaw = 0, goalElevation = 0, orbitRadius = 25;
+    function releaseLandingLook(event) {
+      if (orbitPointer === null || (event?.pointerId !== undefined && event.pointerId !== orbitPointer)) return;
+      const id = orbitPointer;
+      orbitPointer = null;
+      landingCanvas.classList.remove("is-grabbing");
+      if (landingCanvas.hasPointerCapture(id)) landingCanvas.releasePointerCapture(id);
+    }
+    landingCanvas.addEventListener("pointerdown", (event) => {
+      if (!canLandingLook() || orbitPointer !== null || !event.isPrimary || event.button !== 0) return;
+      orbitPointer = event.pointerId;
+      orbitX = event.clientX;
+      orbitY = event.clientY;
+      landingCanvas.setPointerCapture(orbitPointer);
+      landingCanvas.classList.add("is-grabbing");
+    });
+    landingCanvas.addEventListener("pointermove", (event) => {
+      if (event.pointerId !== orbitPointer || !canLandingLook()) return;
+      const dx = event.clientX - orbitX, dy = event.clientY - orbitY;
+      if (!dx && !dy) return;
+      if (!orbitActive) {
+        const x = cam.position.x - jet.position.x, z = cam.position.z - jet.position.z;
+        const y = cam.position.y - jet.position.y - orbitLift;
+        orbitRadius = Math.max(18, Math.hypot(x, y, z));
+        orbitYaw = goalYaw = Math.atan2(z, x);
+        orbitElevation = goalElevation = orbitPitch(Math.atan2(y, Math.hypot(x, z)));
+        orbitEntryPos.copy(cam.position);
+        orbitEntryQuat.copy(cam.quaternion);
+        normalPos.copy(cam.position);
+        normalQuat.copy(cam.quaternion);
+        orbitActive = true;
+        orbitEnter = 1;
+        landingLookHint.hidden = true;
+        landingLookReset.hidden = false;
+      }
+      orbitX = event.clientX;
+      orbitY = event.clientY;
+      // Accumulate yaw without a seam, so damping crosses ±180° naturally.
+      goalYaw -= dx * 0.012;
+      goalElevation = orbitPitch(goalElevation + dy * 0.009);
+    });
+    for (const kind of ["pointerup", "pointercancel", "lostpointercapture"]) landingCanvas.addEventListener(kind, releaseLandingLook);
+    window.addEventListener("blur", releaseLandingLook);
+    window.addEventListener("pagehide", releaseLandingLook);
+    document.addEventListener("visibilitychange", releaseLandingLook);
+    // This sibling of the canvas never starts an orbit gesture.
+    landingLookReset.addEventListener("pointerdown", (event) => event.stopPropagation());
+    landingLookReset.addEventListener("click", () => {
+      if (!orbitActive) return;
+      releaseLandingLook();
+      orbitActive = false;
+      orbitEnter = 0;
+      // Restore the entire last cinematic pose immediately, independent of FPS.
+      // Subsequent frames use updateFinale's normal camera without an override.
+      cam.position.copy(normalPos);
+      cam.quaternion.copy(normalQuat);
+      landingLookReset.hidden = true;
+      landingLookHint.hidden = false;
+    });
+    function updateLandingLook(dt) {
+      const ready = canLandingLook();
+      if (ready !== orbitReady) {
+        orbitReady = ready;
+        landingLookHUD.hidden = !ready;
+        landingCanvas.classList.toggle("landing-look", ready);
+        if (!ready) {
+          releaseLandingLook();
+          orbitActive = false;
+          orbitEnter = 0;
+          landingLookHint.hidden = false;
+          landingLookReset.hidden = true;
+        }
+      }
+      if (!ready) return;
+      if (orbitActive) {
+        // updateFinale set the current canonical pose before this override.
+        normalPos.copy(cam.position);
+        normalQuat.copy(cam.quaternion);
+        const weight = 1 - Math.exp(-Math.max(0, dt) * 13);
+        orbitYaw += (goalYaw - orbitYaw) * weight;
+        orbitElevation += (goalElevation - orbitElevation) * weight;
+        const horizontal = Math.cos(orbitElevation) * orbitRadius;
+        const x = jet.position.x + Math.cos(orbitYaw) * horizontal;
+        const z = jet.position.z + Math.sin(orbitYaw) * horizontal;
+        const y = jet.position.y + orbitLift + Math.sin(orbitElevation) * orbitRadius;
+        cam.position.set(x, y, z);
+        cam.lookAt(jet.position.x, jet.position.y + orbitLift, jet.position.z);
+        if (orbitEnter > 0.005) {
+          orbitEnter *= 1 - weight;
+          cam.position.lerp(orbitEntryPos, orbitEnter);
+          cam.quaternion.slerp(orbitEntryQuat, orbitEnter);
+        }
+      }
+    }
+
     const welcomeCrew = makePilot(5399372, 14990389, 15328471);
     welcomeCrew.visible = false;
     let crashAt = 0;

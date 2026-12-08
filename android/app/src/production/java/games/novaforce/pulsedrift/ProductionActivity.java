@@ -150,7 +150,7 @@ public final class ProductionActivity extends Activity {
 
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
-                // Preserve position between gameplay documents; pause when reading the local privacy page.
+                // Level 2 runs the shared Web Audio path; do not overlap the Level 1 native bed.
                 if (!isAudioPage(Uri.parse(url))) suspendMusic();
             }
 
@@ -207,7 +207,7 @@ public final class ProductionActivity extends Activity {
     }
 
     private static boolean isAudioPage(Uri uri) {
-        return allowedPage(uri) && !PRIVACY_PAGE.equals(uri.getEncodedPath());
+        return allowedPage(uri) && MENU_PAGE.equals(uri.getEncodedPath());
     }
 
     private static String findHeader(Map<String, String> headers, String name) {

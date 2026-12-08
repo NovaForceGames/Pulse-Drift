@@ -17,7 +17,7 @@
    <style>
      :root { color-scheme:dark; --aqua:#5dfcf1; --pink:#f05dff; --yellow:#ffdf88; --ink:#070b19; --muted:#94a6c9; --line:rgba(143,217,255,.16); }
      *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-@@ -144,7 +141,7 @@
+@@ -146,7 +143,7 @@
    </nav>
    <section id="start-screen" class="overlay" aria-label="Start screen">
      <video id="menu-bg" src="menu-bg.mp4" autoplay muted loop playsinline preload="auto" aria-hidden="true" tabindex="-1" disablepictureinpicture disableremoteplayback></video>
@@ -26,7 +26,7 @@
    </section>
    <section id="pause-screen" class="overlay hidden" aria-label="Pause screen"><div class="panel"><div class="kicker">STAY IN CONTROL</div><h2>PAUSED</h2><p class="lead">Your run is safe. Continue whenever you are ready.</p><div class="buttons"><button id="resume" class="primary">RESUME RUN ↗</button><button id="quit" class="secondary">BACK TO MENU</button></div></div></section>
    <section id="end-screen" class="overlay hidden" aria-label="Game over screen"><div class="panel"><div class="end-studio">✦ <strong>N</strong>ova<strong>F</strong>orce <strong>G</strong>ames</div><div class="kicker" id="end-kicker">SIGNAL LOST</div><h2>RUN COMPLETE</h2><p class="lead" id="end-message">Every run makes you faster. Go for a new best!</p><div class="result"><div class="cell"><small>YOUR SCORE</small><strong id="final-score">0</strong></div><div class="cell"><small>PERSONAL BEST</small><strong id="final-best">0</strong></div></div><div class="carrier-bridge"><canvas id="carrier-art" width="720" height="116" aria-hidden="true"></canvas><span id="carrier-remaining"></span></div><div class="buttons"><button id="continue" class="continue-button" hidden>CONTINUE · +1 LIFE</button><button id="restart" class="primary">ONE MORE RUN ↗</button><button id="carrier-end" class="secondary"></button><button id="share" class="secondary">SHARE THE GAME ↗</button></div></div></section>
-@@ -431,7 +428,7 @@
+@@ -433,7 +430,7 @@
    let menuBgPageActive=true;
    menuBgVideo.muted=true;
    function menuVideoShouldPlay(){
@@ -35,7 +35,7 @@
    }
    function syncMenuVideo(){
      if(!menuVideoShouldPlay()){menuBgVideo.pause();return}
-@@ -443,13 +440,14 @@
+@@ -445,13 +442,14 @@
      menuBgScreen.classList.add('menu-video-ready');
    });
    menuBgVideo.addEventListener('error',()=>menuBgScreen.classList.remove('menu-video-ready'));
@@ -53,7 +53,7 @@
  Object.assign(menuDictionary,{'ONE MORE RUN ↗':'BİR KOŞU DAHA ↗','Jet appearance':'Jet görünümü',Classic:'Klasik',Gold:'Altın',Camouflage:'Kamuflaj','LEVEL 1 · WARZONE ↗':'SEVİYE 1 · WARZONE ↗','Privacy / Gizlilik':'Gizlilik','A NovaForce Games title · Free to play · No account needed':'NovaForce Games · Ücretsiz · Hesap gerekmez'});
  document.documentElement.lang=menuTR?'tr':'en';if(menuTR){const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let node;while(node=walker.nextNode()){if(node.parentElement.closest('script,style'))continue;const t=node.nodeValue.trim();if(Object.prototype.hasOwnProperty.call(menuDictionary,t))node.nodeValue=node.nodeValue.replace(t,menuDictionary[t]);}for(const el of document.querySelectorAll('[aria-label],[title]'))for(const attr of ['aria-label','title']){const t=el.getAttribute(attr);if(Object.prototype.hasOwnProperty.call(menuDictionary,t))el.setAttribute(attr,menuDictionary[t]);}}
  
-@@ -601,7 +599,7 @@
+@@ -603,7 +601,7 @@
    }
    for(const id of ['carrier-menu','carrier-end']){
      $(id).addEventListener('click',()=>{
@@ -62,7 +62,7 @@
      });
    }
    function setMode(mode){refreshCarrier();state.mode=mode;app.dataset.mode=mode;$('start-screen').classList.toggle('hidden',mode!=='menu');$('pause-screen').classList.toggle('hidden',mode!=='paused');$('end-screen').classList.toggle('hidden',mode!=='over');$('pause').disabled=mode!=='playing';$('pause').style.opacity=mode==='playing'?'1':'.4';if(mode==='playing')startEngine();else{stopEngine();stopRadio()}syncMenuMusic();syncMenuVideo()}
-@@ -729,15 +727,15 @@
+@@ -731,15 +729,15 @@
        if(radioSource===clip.source){radioSource=null;caption.hidden=true}
      },{once:true});
    }
@@ -81,7 +81,7 @@
    function syncMenuMusic(){
      const level=menuMusicLevel();
      if(nativeMusic){
-@@ -961,21 +959,11 @@
+@@ -963,21 +961,11 @@
      state.rewardPending=false;state.continuesUsed=1;mission=null;jet=null;missionResultUntil=0;showSortie('');state.lives=1;state.hitShield=3;state.obstacles=[];state.shots=[];state.flash=.05;state.phaseTime=0;state.spawnTime=1.1;
      updateHud();setMode('playing');toast(menuText(menuText("+1 LIFE · SECOND CHANCE","+1 CAN · İKİNCİ ŞANS"),"+1 CAN · İKİNCİ ŞANS"),'#9fffe4');
    }
@@ -105,7 +105,7 @@
    }
    function move(dx){if(state.mode!=='playing')return;const next=clamp(state.lane+dx,0,2);if(next!==state.lane){state.lane=next;audioTone(450,.09,'triangle',.025,280);haptic(8);burst(laneX(next,playerY()),playerY()+12,'#5dfcf1',4,70)}}
    function phase(){if(state.mode!=='playing'||state.charge<100||state.phaseTime>0)return;state.charge=0;state.phaseTime=1.6;state.flash=.2;soundPhase();haptic([15,30,15]);toast(menuText(menuText("PHASE ENGAGED","FAZ ETKİN"),"FAZ ETKİN"));burst(state.playerX,playerY(),'#5dfcf1',32,210);updateHud()}
-@@ -1543,11 +1531,23 @@
+@@ -1532,11 +1520,23 @@
      ctx.strokeStyle='#ff985e';ctx.lineWidth=2;ctx.strokeRect(x-27,y-31,54,62);
    }for(const ob of state.obstacles){if(!ob.destroyed)drawObstacle(ob)}drawShots();if(state.mode!=='menu')drawPlayer();drawBlastRings();drawParticles();if(state.flash>.01){ctx.fillStyle=`rgba(105,239,255,${state.flash*.08})`;ctx.fillRect(0,0,W,H)}ctx.restore()}
    function loop(ms){const t=ms*.001;const dt=Math.min(.04,Math.max(0,t-last));last=t;update(dt);draw();raf=requestAnimationFrame(loop)}
@@ -131,7 +131,7 @@
    let startX=null,startY=null;
    canvas.addEventListener('pointerdown',e=>{if(state.mode!=='playing')return;startX=e.clientX;startY=e.clientY;canvas.setPointerCapture&&canvas.setPointerCapture(e.pointerId)});
    canvas.addEventListener('pointerup',e=>{if(state.mode!=='playing'||startX===null)return;let dx=e.clientX-startX;let dy=e.clientY-startY;if(Math.abs(dx)>25 && Math.abs(dx)>Math.abs(dy)*.65)move(dx>0?1:-1);else if(Math.abs(dx)<22&&Math.abs(dy)<22)move(e.clientX<W/2?-1:1);startX=null;startY=null});
-@@ -1555,11 +1555,21 @@
+@@ -1544,11 +1544,21 @@
    window.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight',' ','ArrowUp','a','A','d','D','Escape','p','P','Enter'].includes(e.key))e.preventDefault();if(state.mode==='playing'){if((e.key==='b'||e.key==='B')&&!e.repeat)bomb();else if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A')move(-1);else if(e.key==='ArrowRight'||e.key==='d'||e.key==='D')move(1);else if(e.key===' '||e.key==='ArrowUp')phase();else if(e.key==='Escape'||e.key==='p'||e.key==='P')setMode('paused')}else if(state.mode==='paused'&&(e.key==='Escape'||e.key==='p'||e.key==='P'||e.key==='Enter'))setMode('playing');else if((state.mode==='menu'||state.mode==='over')&&e.key==='Enter')start()});
    // Capture the first touch anywhere, including empty menu space.
    document.addEventListener('pointerdown',()=>{if(state.sound){if(nativeMusic)startMenuMusic();audioReady()}}, {capture:true,once:true});

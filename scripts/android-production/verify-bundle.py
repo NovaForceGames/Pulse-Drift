@@ -10,7 +10,8 @@ from zipfile import ZipFile
 p=ArgumentParser()
 p.add_argument("bundle",type=Path)
 p.add_argument("--bundletool",type=Path,required=True)
-p.add_argument("--version-code",type=int,default=110)
+p.add_argument("--version-code",type=int,default=111)
+p.add_argument("--version-name",default="1.1.1")
 p.add_argument("--upload-cert-sha256",help="Verified upload certificate fingerprint from this app's Play Console")
 args=p.parse_args()
 
@@ -21,14 +22,16 @@ bundletool("validate","--bundle="+str(args.bundle))
 manifest=ET.fromstring(bundletool("dump","manifest","--bundle="+str(args.bundle),"--module=base"))
 android="{http://schemas.android.com/apk/res/android}"
 assert manifest.attrib["package"]=="games.novaforce.pulsedrift"
-assert manifest.attrib[android+"versionName"]=="1.1"
+assert manifest.attrib[android+"versionName"]==args.version_name
 assert manifest.attrib[android+"versionCode"]==str(args.version_code)
 assert manifest.find("uses-sdk").get(android+"targetSdkVersion")=="36"
+assert manifest.find("uses-sdk").get(android+"minSdkVersion")=="24"
 app=manifest.find("application")
 assert app.get(android+"debuggable") not in ("true","1","0xffffffff")
 assert any(a.get(android+"name")=="games.novaforce.pulsedrift.ProductionActivity" for a in app.findall("activity"))
 assert not any("ads" in m.get(android+"name","").lower() for m in app.findall("meta-data"))
-assert not any("AD_ID" in m.get(android+"name","") for m in manifest.findall("uses-permission"))
+permissions=sorted(node.get(android+"name", "") for node in manifest if node.tag.startswith("uses-permission"))
+assert permissions == [], f"Unexpected production permissions: {permissions}"
 with ZipFile(args.bundle) as z:
     bundled=set(z.namelist())
     roots=("index.html","privacy.html","menu-bg.mp4","carrier-strike/realistic.html",
@@ -39,6 +42,9 @@ with ZipFile(args.bundle) as z:
     assert is_signed == bool(args.upload_cert_sha256), "Unexpected signing state"
     expected=Path("android-production/app/build/pulse-game-assets")
     assert (expected/"index.html").is_file(), "Run the production Gradle build before bundle verification"
+    all_assets={"base/assets/"+f.relative_to(expected).as_posix() for f in expected.rglob("*") if f.is_file()}
+    assert {n for n in bundled if n.startswith("base/assets/") and not n.endswith("/")}==all_assets
+    assert z.read("base/assets/privacy.html")==Path("privacy.html").read_bytes(), "Use the repo-root Android privacy page"
     for f in expected.rglob("*"):
         if f.is_file():
             n="base/assets/"+f.relative_to(expected).as_posix()
@@ -50,6 +56,7 @@ if args.upload_cert_sha256:
     output=subprocess.check_output(["keytool","-J-Duser.language=en","-printcert","-jarfile",str(args.bundle)],text=True)
     fingerprints=[x.replace(":","").lower() for x in re.findall(r"SHA256:\s*([A-Fa-f0-9:]+)",output)]
     assert fingerprints==[normalized],"Signing certificate differs from Play upload certificate"
-print("Pulse Drift 1.1, versionCode",args.version_code,"; Android API 36; offline asset parity verified.")
+print(f"{manifest.attrib['package']} {args.version_name} ({args.version_code}); minSdk 24, targetSdk 36; permissions: {permissions}")
+print(f"All {len(all_assets)} staged assets match the AAB; Android root privacy verified.")
 print("Verified Play upload signature." if args.upload_cert_sha256 else "UNSIGNED candidate: DO NOT UPLOAD TO PLAY.")
 print("SHA-256:",sha256(args.bundle.read_bytes()).hexdigest())

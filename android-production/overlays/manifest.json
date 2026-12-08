@@ -1,12 +1,12 @@
 {
   "index.html": {
     "patch": "index.patch",
-    "original": "f88debc412c16778608064f27319e825da9f544e01f917f799edd40b9d2a74c9",
-    "production": "0801632d832e5af69dbe353c41caf8e4377e1e2f7a4fe0bc1a44fffaa54cc640"
+    "original": "191a5696713a307f05c02c11e2b69ab523a9ce65c793874fd87bce654e5960ca",
+    "production": "310a883ddd57731a9804ac6ef903692b52e0b417fc550d34a8e014a38d433f26"
   },
   "carrier-strike/realistic.html": {
     "patch": "realistic.patch",
-    "original": "982b8b8add22427658e5686bdd524e9cc05033a6040c590d3cc58adc2bc86a92",
-    "production": "d10a7cbb5f460cbb48a136a8cc4cdee4ac658eb40dc145eeb0bfb50979d17220"
+    "original": "3fdb6d81f82f28d61f4e4ea7b08db3d5e107a68219f93d89d8ee8210ac182fc5",
+    "production": "353f6e28476da05fccb02d54d98ded1f403bc7faa838b972433de843d9c6a1aa"
   }
 }
