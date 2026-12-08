@@ -1,0 +1,82 @@
+name: Android signed AAB (Play upload key)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [android-signing-1.1]
+    paths:
+      - '.github/workflows/android-sign.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  sign:
+    if: github.ref == 'refs/heads/android-signing-1.1'
+    runs-on: ubuntu-24.04
+    environment: android-distribution
+    timeout-minutes: 30
+    env:
+      PULSE_SIGN_RELEASE: '1'
+      PULSE_VERSION_CODE: '112'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android SDK API 36
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          test -n "$SDKMANAGER"
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install "platforms;android-36" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - name: Materialise upload keystore in runner temp only
+        env:
+          ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$ANDROID_UPLOAD_KEYSTORE_BASE64"
+          printf '%s' "$ANDROID_UPLOAD_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload-key.jks"
+          test -s "$RUNNER_TEMP/upload-key.jks"
+          echo "PULSE_UPLOAD_KEYSTORE=$RUNNER_TEMP/upload-key.jks" >> "$GITHUB_ENV"
+      - name: Build signed Android App Bundle (versionCode 112)
+        env:
+          PULSE_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
+          PULSE_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+          PULSE_UPLOAD_KEY_ALIAS: upload
+        run: gradle --no-daemon -p android-production :app:bundleRelease -PPULSE_VERSION_CODE=112 -PPULSE_ADMOB_IDS_FILE=$GITHUB_WORKSPACE/pulse-admob.properties
+      - name: Verify signature, certificate and version
+        run: |
+          set -euo pipefail
+          AAB="android-production/app/build/outputs/bundle/release/app-release.aab"
+          test -s "$AAB"
+          "$JAVA_HOME/bin/jarsigner" -verify "$AAB"
+          SHA1="$("$JAVA_HOME/bin/keytool" -printcert -jarfile "$AAB" | grep -i 'SHA1:' | head -n 1 | sed 's/.*SHA1: *//')"
+          echo "Signer SHA1: $SHA1"
+          test "$SHA1" = "4F:6A:CC:DF:2B:8A:2B:37:C5:3F:72:5E:CF:4A:7C:3B:F5:27:11:A2"
+          curl -fL --retry 2 -o "$RUNNER_TEMP/bundletool.jar" https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
+          printf 'a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  %s\n' "$RUNNER_TEMP/bundletool.jar" | sha256sum -c -
+          java -jar "$RUNNER_TEMP/bundletool.jar" validate --bundle "$AAB"
+          java -jar "$RUNNER_TEMP/bundletool.jar" dump manifest --bundle "$AAB" | grep -E 'versionCode|versionName'
+          java -jar "$RUNNER_TEMP/bundletool.jar" dump manifest --bundle "$AAB" | grep -q 'android:versionCode="112"'
+          java -jar "$RUNNER_TEMP/bundletool.jar" dump manifest --bundle "$AAB" | grep -q 'android:versionName="1.1.2"'
+          java -jar "$RUNNER_TEMP/bundletool.jar" dump manifest --bundle "$AAB" | grep -q 'ca-app-pub-5664842671996260~7845252181'
+          if java -jar "$RUNNER_TEMP/bundletool.jar" dump manifest --bundle "$AAB" | grep -q '3940256099942544'; then echo "TEST AD ID PRESENT"; exit 1; fi
+          cp "$AAB" "$RUNNER_TEMP/Pulse-Drift-1.1.2-112-signed.aab"
+      - name: Retain signed AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: pulse-drift-1.1.2-112-signed-aab
+          path: ${{ runner.temp }}/Pulse-Drift-1.1.2-112-signed.aab
+          if-no-files-found: error
+          retention-days: 5
+      - name: Remove keystore material
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload-key.jks"
