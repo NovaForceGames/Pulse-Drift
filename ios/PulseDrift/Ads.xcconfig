@@ -1,0 +1,4 @@
+// Official Google sample IDs only. Do not publish a package using these defaults.
+PULSE_ADMOB_APP_ID = ca-app-pub-3940256099942544~1458002511
+PULSE_ADMOB_BANNER_ID = ca-app-pub-3940256099942544/2934735716
+PULSE_ADMOB_INTERSTITIAL_ID = ca-app-pub-3940256099942544/4411468910

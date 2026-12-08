@@ -6,7 +6,12 @@ import AVFoundation
 final class ViewController: UIViewController, WKNavigationDelegate {
     private var gameDirectory: URL?
     private var webView: WKWebView!
-    private let adsBridge = AdsBridge()
+    private let ads = AdsService()
+    private let adChrome = UIStackView()
+    private let privacyChoices = UIButton(type: .system)
+    private var gameplayBottom: NSLayoutConstraint!
+    private var placementBottom: NSLayoutConstraint!
+    private weak var currentBanner: UIView?
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -18,15 +23,16 @@ final class ViewController: UIViewController, WKNavigationDelegate {
         config.mediaTypesRequiringUserActionForPlayback = .audio
         if let entry = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "Game") {
             let controller = config.userContentController
+            controller.add(AdsBridge(gameDirectory: entry.deletingLastPathComponent(), service: ads),
+                           name: AdsBridge.name)
+            controller.addUserScript(WKUserScript(source: AdsBridge.script,
+                                                  injectionTime: .atDocumentStart, forMainFrameOnly: true))
             controller.add(GameMusicHandler(gameDirectory: entry.deletingLastPathComponent()), name: "gameMusic")
             controller.addScriptMessageHandler(BundledAudioHandler(gameDirectory: entry.deletingLastPathComponent()),
                                                contentWorld: .page, name: "bundledAudio")
             controller.addUserScript(WKUserScript(source: BundledAudioHandler.script,
                                                   injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }
-        // No real iOS rewarded-ad SDK is bundled yet. Do not inject the Android-style
-        // JavaScript shim: the game then correctly shows its labeled FREE TEST CONTINUE.
-        // Re-enable the bridge only when AdsService is backed by actual rewarded ads.
 
         webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = self
@@ -36,18 +42,67 @@ final class ViewController: UIViewController, WKNavigationDelegate {
         webView.scrollView.isScrollEnabled = false
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.translatesAutoresizingMaskIntoConstraints = false
-        // Intentionally omit adsBridge.attach until the native ads SDK is integrated.
         view.addSubview(webView)
+        adChrome.axis = .vertical
+        adChrome.alignment = .center
+        adChrome.translatesAutoresizingMaskIntoConstraints = false
+        adChrome.isHidden = true
+        adChrome.backgroundColor = view.backgroundColor
+        view.addSubview(adChrome)
+        let language = Locale.preferredLanguages.first ?? "en"
+        privacyChoices.setTitle(language.hasPrefix("tr") ? "Gizlilik Seçenekleri" : "Privacy Choices", for: .normal)
+        privacyChoices.tintColor = .white
+        privacyChoices.addTarget(self, action: #selector(openPrivacyChoices), for: .touchUpInside)
+        adChrome.addArrangedSubview(privacyChoices)
+        privacyChoices.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        privacyChoices.isHidden = true
+        gameplayBottom = webView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+        placementBottom = webView.bottomAnchor.constraint(equalTo: adChrome.topAnchor)
         NSLayoutConstraint.activate([
+            adChrome.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
+            adChrome.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+            adChrome.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
             webView.topAnchor.constraint(equalTo: view.topAnchor),
-            webView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            gameplayBottom,
             webView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             webView.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         ])
 
+        ads.host = self
+        ads.chrome = { [weak self] banner, showOptions in self?.updateAdChrome(banner, showOptions: showOptions) }
+
         if let url = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "Game") {
             gameDirectory = url.deletingLastPathComponent().standardizedFileURL.resolvingSymlinksInPath()
             webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+        }
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        ads.screenReady()
+    }
+
+    @objc private func openPrivacyChoices() { ads.openPrivacyChoices() }
+
+    private func updateAdChrome(_ banner: UIView?, showOptions: Bool) {
+        if currentBanner !== banner {
+            if let old = currentBanner {
+                adChrome.removeArrangedSubview(old)
+                old.removeFromSuperview()
+            }
+            if let banner { adChrome.addArrangedSubview(banner) }
+            currentBanner = banner
+        }
+        privacyChoices.isHidden = !showOptions
+        let visible = banner != nil || showOptions
+        guard visible == adChrome.isHidden else { return }
+        adChrome.isHidden = !visible
+        if visible {
+            gameplayBottom.isActive = false
+            placementBottom.isActive = true
+        } else {
+            placementBottom.isActive = false
+            gameplayBottom.isActive = true
         }
     }
 
@@ -60,7 +115,11 @@ final class ViewController: UIViewController, WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-        decisionHandler(navigationAction.targetFrame != nil && isAllowedGameURL(navigationAction.request.url) ? .allow : .cancel)
+        let allow = navigationAction.targetFrame != nil && isAllowedGameURL(navigationAction.request.url)
+        if allow && navigationAction.targetFrame?.isMainFrame == true {
+            ads.pageChanging(enteringCarrier: navigationAction.request.url?.path.hasSuffix("/carrier-strike/realistic.html") == true)
+        }
+        decisionHandler(allow ? .allow : .cancel)
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse,
