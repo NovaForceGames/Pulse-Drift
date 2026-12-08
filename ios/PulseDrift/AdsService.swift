@@ -140,7 +140,7 @@ final class AdsService: NSObject, BannerViewDelegate, FullScreenContentDelegate 
         initializing = true
         MobileAds.shared.requestConfiguration.setPublisherFirstPartyIDEnabled(false)
         // Keep fullscreen ad playback from taking over the game's audio session.
-        MobileAds.shared.audioVideoManager.audioSessionIsApplicationManaged = true
+        MobileAds.shared.audioVideoManager.isAudioSessionApplicationManaged = true
         MobileAds.shared.start(completionHandler: { [weak self] _ in
             DispatchQueue.main.async {
                 guard let self else { return }
