@@ -65,6 +65,8 @@ public final class ProductionActivity extends Activity {
 
     private WebView webView;
     private ProductionAds ads;
+    private PremiumBilling billing;
+    private PremiumCard premiumCard;
     private String adPagePath;
     private OnBackInvokedCallback backCallback;
     private AudioManager audioManager;
@@ -160,7 +162,7 @@ public final class ProductionActivity extends Activity {
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                 Uri opening = Uri.parse(url);
                 adPagePath = allowedPage(opening) ? opening.getEncodedPath() : null;
-                ads.setScreen(AdScreen.OTHER);
+                setAdScreen(AdScreen.OTHER);
                 // Level 2 runs the shared Web Audio path; do not overlap the Level 1 native bed.
                 if (!isAudioPage(Uri.parse(url))) suspendMusic();
             }
@@ -183,7 +185,7 @@ public final class ProductionActivity extends Activity {
                         Uri current = Uri.parse(view.getUrl());
                         if (adPagePath == null || !allowedPage(current)
                                 || !adPagePath.equals(current.getEncodedPath())) return;
-                        ads.setScreen(AdScreen.decode(adPagePath, message.getData()));
+                        setAdScreen(AdScreen.decode(adPagePath, message.getData()));
                     });
             WebViewCompat.addWebMessageListener(webView, AUDIO_BRIDGE, Collections.singleton(ORIGIN),
                     (view, message, sourceOrigin, isMainFrame, replyProxy) -> {
@@ -204,10 +206,23 @@ public final class ProductionActivity extends Activity {
         LinearLayout.LayoutParams privacyParams = new LinearLayout.LayoutParams(-2, -2);
         privacyParams.gravity = Gravity.CENTER_HORIZONTAL;
         layout.addView(privacy, privacyParams);
+        Button premium = new Button(this);
+        premium.setAllCaps(false);
+        premium.setTextColor(Color.rgb(255, 223, 164));
+        premium.setVisibility(View.GONE);
+        LinearLayout.LayoutParams premiumParams = new LinearLayout.LayoutParams(-2, -2);
+        premiumParams.gravity = Gravity.CENTER_HORIZONTAL;
+        layout.addView(premium, premiumParams);
         FrameLayout bannerSlot = new FrameLayout(this);
         bannerSlot.setVisibility(View.GONE);
         layout.addView(bannerSlot, new LinearLayout.LayoutParams(-1, -2));
         ads = new ProductionAds(this, bannerSlot, privacy);
+        billing = new PremiumBilling(this, (state, price, canBuy, notice) -> {
+            ads.setPremium(state);
+            premiumCard.update(state, price, canBuy, notice);
+        });
+        premiumCard = new PremiumCard(this, premium, "tr".equals(deviceGameLanguage()),
+                () -> webView.loadUrl(ORIGIN + PRIVACY_PAGE), billing);
         setContentView(layout);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             backCallback = () -> { if (!navigateBack()) finish(); };
@@ -215,6 +230,11 @@ public final class ProductionActivity extends Activity {
                     backCallback);
         }
         webView.loadUrl(ORIGIN + MENU_PAGE + "?lang=" + deviceGameLanguage());
+    }
+
+    private void setAdScreen(AdScreen screen) {
+        ads.setScreen(screen);
+        premiumCard.setMenu(screen == AdScreen.MENU);
     }
 
     private String deviceGameLanguage() {
@@ -486,6 +506,7 @@ public final class ProductionActivity extends Activity {
     @Override protected void onPause() {
         foreground = false;
         if (ads != null) ads.setForeground(false);
+        if (billing != null) billing.setForeground(false);
         sendVisibility(false);
         suspendMusic();
         if (webView != null) webView.onPause();
@@ -495,6 +516,7 @@ public final class ProductionActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         foreground = true;
+        if (billing != null) billing.setForeground(true);
         if (ads != null) ads.setForeground(true);
         if (webView != null) webView.onResume();
         sendVisibility(true);
@@ -518,6 +540,8 @@ public final class ProductionActivity extends Activity {
         }
         foreground = false;
         releaseMusic();
+        if (premiumCard != null) premiumCard.close();
+        if (billing != null) billing.close();
         if (ads != null) ads.destroy();
         if (webView != null) {
             if (bridgeInstalled && WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {

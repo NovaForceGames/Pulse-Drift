@@ -13,9 +13,11 @@ p.add_argument("--bundletool",type=Path,required=True)
 p.add_argument("--version-code",type=int)
 p.add_argument("--version-name")
 p.add_argument("--admob",action="store_true",help="Verify the 1.1.2 consent/AdMob candidate")
+p.add_argument("--premium",action="store_true",help="Verify Billing and AdMob are present")
 p.add_argument("--admob-app-id",help="Expected production App ID; omitted means Google test ID")
 p.add_argument("--upload-cert-sha256",help="Verified upload certificate fingerprint from this app's Play Console")
 args=p.parse_args()
+args.admob=args.admob or args.premium
 args.version_code=args.version_code or (112 if args.admob else 111)
 args.version_name=args.version_name or ("1.1.2" if args.admob else "1.1.1")
 
@@ -40,6 +42,8 @@ if args.admob:
     assert metadata.get("com.google.android.gms.ads.DELAY_APP_MEASUREMENT_INIT") in ("true","1","0xffffffff")
 else:
     assert not any("ads" in m.lower() for m in metadata)
+if args.premium:
+    assert metadata.get("com.google.android.play.billingclient.version") == "9.2.1"
 permissions=sorted(node.get(android+"name", "") for node in manifest if node.tag.startswith("uses-permission"))
 expected_permissions = {
     "android.permission.ACCESS_ADSERVICES_AD_ID",
@@ -52,6 +56,8 @@ expected_permissions = {
     "com.google.android.gms.permission.AD_ID",
     "games.novaforce.pulsedrift.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
 } if args.admob else set()
+if args.premium:
+    expected_permissions.add("com.android.vending.BILLING")
 assert permissions == sorted(expected_permissions), f"Unexpected production permissions: {permissions}"
 with ZipFile(args.bundle) as z:
     bundled=set(z.namelist())

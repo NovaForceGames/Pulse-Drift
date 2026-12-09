@@ -31,6 +31,7 @@ final class ProductionAds {
     private final Button privacy;
     private final SharedPreferences limits;
     private final ConsentInformation consent;
+    private PremiumEntitlement premium = PremiumEntitlement.UNKNOWN;
     private AdScreen screen = AdScreen.OTHER;
     private boolean foreground;
     private boolean destroyed;
@@ -109,7 +110,15 @@ final class ProductionAds {
     }
 
     private boolean mayLoad() {
-        return !destroyed && foreground && resolved && !openingForm && !showing && consent.canRequestAds();
+        return premium.adsAllowed() && !destroyed && foreground && resolved && !openingForm && !showing && consent.canRequestAds();
+    }
+
+    void setPremium(PremiumEntitlement next) {
+        if (destroyed || next == premium) return;
+        // Destroy slots and discard preloads immediately. Older async results are ignored.
+        if (!next.adsAllowed()) invalidateAds();
+        premium = next;
+        refresh();
     }
 
     void setScreen(AdScreen next) {
