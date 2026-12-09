@@ -4,12 +4,14 @@
  classes = {};
  objectVersion = 56;
  objects = {
+  AA0000000000000000000095 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BannerPlacementTests.swift; sourceTree = "<group>"; };
+  AA0000000000000000000096 = {isa = PBXBuildFile; fileRef = AA0000000000000000000095; };
   AA0000000000000000000080 = {isa = PBXNativeTarget; buildConfigurationList = AA0000000000000000000093; buildPhases = (AA0000000000000000000085,AA0000000000000000000086,AA0000000000000000000087,); buildRules = (); dependencies = (AA0000000000000000000089,); name = PulseDriftPremiumTests; productName = PulseDriftPremiumTests; productReference = AA0000000000000000000081; productType = "com.apple.product-type.bundle.unit-test"; };
   AA0000000000000000000081 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = PulseDriftPremiumTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
   AA0000000000000000000082 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PremiumTests.swift; sourceTree = "<group>"; };
   AA0000000000000000000083 = {isa = PBXFileReference; lastKnownFileType = text.json; path = PulseDriftPremium.storekit; sourceTree = "<group>"; };
-  AA0000000000000000000084 = {isa = PBXGroup; children = (AA0000000000000000000082,AA0000000000000000000083,); path = PulseDriftPremiumTests; sourceTree = "<group>"; };
-  AA0000000000000000000085 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (AA0000000000000000000090,); runOnlyForDeploymentPostprocessing = 0; };
+  AA0000000000000000000084 = {isa = PBXGroup; children = (AA0000000000000000000082,AA0000000000000000000083,AA0000000000000000000095,); path = PulseDriftPremiumTests; sourceTree = "<group>"; };
+  AA0000000000000000000085 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (AA0000000000000000000090,AA0000000000000000000096,); runOnlyForDeploymentPostprocessing = 0; };
   AA0000000000000000000086 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
   AA0000000000000000000087 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (AA0000000000000000000094,); runOnlyForDeploymentPostprocessing = 0; };
   AA0000000000000000000088 = {isa = PBXContainerItemProxy; containerPortal = AA0000000000000000000001; proxyType = 1; remoteGlobalIDString = AA0000000000000000000010; remoteInfo = PulseDrift; };

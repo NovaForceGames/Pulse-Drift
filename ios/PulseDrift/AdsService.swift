@@ -71,6 +71,9 @@ final class AdsService: NSObject, BannerViewDelegate, FullScreenContentDelegate 
         }
         if current == .active {
             resetBanner()
+            // screenReady() deliberately returns for flight/pause. Publish the
+            // removal here so UIKit releases the mounted banner and its inset.
+            updateChrome()
         }
         screenReady()
         if (current == .debrief && old == .active && wasInSession) || menuTransition {

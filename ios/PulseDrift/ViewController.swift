@@ -174,6 +174,18 @@ final class ViewController: UIViewController, WKNavigationDelegate {
         decisionHandler(isAllowedGameURL(navigationResponse.response.url) ? .allow : .cancel)
     }
 
+    #if DEBUG
+    // A deterministic placeholder uses the same native mounting callback as a
+    // filled banner. It never loads Google ads and is absent in Release.
+    var bannerTestGameView: WKWebView { webView }
+    var bannerTestSurface: AdsService.Surface { ads.surface }
+    func mountBannerFixture(_ fixture: UIView) {
+        precondition(ads.surface == .menu)
+        ads.chrome?(fixture, false)
+        view.layoutIfNeeded()
+    }
+    #endif
+
     override var prefersStatusBarHidden: Bool { true }
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .allButUpsideDown }
 }
