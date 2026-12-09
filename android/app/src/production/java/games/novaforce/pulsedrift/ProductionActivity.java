@@ -217,9 +217,9 @@ public final class ProductionActivity extends Activity {
         bannerSlot.setVisibility(View.GONE);
         layout.addView(bannerSlot, new LinearLayout.LayoutParams(-1, -2));
         ads = new ProductionAds(this, bannerSlot, privacy);
-        billing = new PremiumBilling(this, (state, price, canBuy, notice) -> {
-            ads.setPremium(state);
-            premiumCard.update(state, price, canBuy, notice);
+        billing = new PremiumBilling(this, (membership, price, canBuy, notice) -> {
+            ads.setPremium(membership);
+            premiumCard.update(membership, price, canBuy, notice);
         });
         premiumCard = new PremiumCard(this, premium, "tr".equals(deviceGameLanguage()),
                 () -> webView.loadUrl(ORIGIN + PRIVACY_PAGE), billing);
