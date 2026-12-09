@@ -1,12 +1,15 @@
 import UIKit
 import WebKit
 import AVFoundation
+import SafariServices
 
 /// Full-screen WKWebView host for the bundled HTML5 game.
 final class ViewController: UIViewController, WKNavigationDelegate {
     private var gameDirectory: URL?
     private var webView: WKWebView!
     private let ads = AdsService()
+    private let premium = PremiumStore()
+    private let premiumCard = PremiumCard(frame: .zero)
     private let adChrome = UIStackView()
     private let privacyChoices = UIButton(type: .system)
     private var gameplayBottom: NSLayoutConstraint!
@@ -56,6 +59,24 @@ final class ViewController: UIViewController, WKNavigationDelegate {
         adChrome.addArrangedSubview(privacyChoices)
         privacyChoices.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
         privacyChoices.isHidden = true
+        premiumCard.isHidden = true
+        adChrome.insertArrangedSubview(premiumCard, at: 0)
+        NSLayoutConstraint.activate([
+            premiumCard.widthAnchor.constraint(lessThanOrEqualToConstant: 520),
+            premiumCard.widthAnchor.constraint(lessThanOrEqualTo: adChrome.widthAnchor, constant: -12)
+        ])
+        let preferredWidth = premiumCard.widthAnchor.constraint(equalTo: adChrome.widthAnchor, constant: -12)
+        preferredWidth.priority = .defaultHigh
+        preferredWidth.isActive = true
+        premiumCard.onBuy = { [weak self] in Task { await self?.premium.purchase() } }
+        premiumCard.onRestore = { [weak self] in Task { await self?.premium.restore() } }
+        premiumCard.onTerms = { [weak self] in
+            guard let url = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/") else { return }
+            self?.present(SFSafariViewController(url: url), animated: true)
+        }
+        premiumCard.onPrivacy = { [weak self] in
+            self?.showPremiumPrivacy()
+        }
         gameplayBottom = webView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         placementBottom = webView.bottomAnchor.constraint(equalTo: adChrome.topAnchor)
         NSLayoutConstraint.activate([
@@ -70,6 +91,14 @@ final class ViewController: UIViewController, WKNavigationDelegate {
 
         ads.host = self
         ads.chrome = { [weak self] banner, showOptions in self?.updateAdChrome(banner, showOptions: showOptions) }
+        premium.onChange = { [weak self] in
+            guard let self else { return }
+            self.premiumCard.render(self.premium)
+            self.ads.setSubscriptionAllowsAds(self.premium.storesAllowAds)
+        }
+        NotificationCenter.default.addObserver(self, selector: #selector(refreshPremium),
+            name: UIApplication.didBecomeActiveNotification, object: nil)
+        premium.start()
 
         if let url = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "Game") {
             gameDirectory = url.deletingLastPathComponent().standardizedFileURL.resolvingSymlinksInPath()
@@ -81,6 +110,23 @@ final class ViewController: UIViewController, WKNavigationDelegate {
         super.viewDidAppear(animated)
         ads.screenReady()
     }
+
+    private func showPremiumPrivacy() {
+        guard let directory = gameDirectory else { return }
+        let policy = UIViewController()
+        let language = Locale.preferredLanguages.first ?? "en"
+        policy.title = language.hasPrefix("tr") ? "Gizlilik Politikası" : "Privacy Policy"
+        let reader = WKWebView()
+        policy.view = reader
+        policy.navigationItem.rightBarButtonItem = UIBarButtonItem(
+            barButtonSystemItem: .done, target: self, action: #selector(closePremiumPrivacy))
+        present(UINavigationController(rootViewController: policy), animated: true)
+        reader.loadFileURL(directory.appendingPathComponent("privacy.html"), allowingReadAccessTo: directory)
+    }
+
+    @objc private func closePremiumPrivacy() { dismiss(animated: true) }
+
+    @objc private func refreshPremium() { premium.refresh() }
 
     @objc private func openPrivacyChoices() { ads.openPrivacyChoices() }
 
@@ -94,7 +140,8 @@ final class ViewController: UIViewController, WKNavigationDelegate {
             currentBanner = banner
         }
         privacyChoices.isHidden = !showOptions
-        let visible = banner != nil || showOptions
+        premiumCard.isHidden = ads.surface != .menu
+        let visible = banner != nil || showOptions || !premiumCard.isHidden
         guard visible == adChrome.isHidden else { return }
         adChrome.isHidden = !visible
         if visible {

@@ -15,6 +15,8 @@ final class AdsService: NSObject, BannerViewDelegate, FullScreenContentDelegate 
     private var privacyBusy = false
     private var privacyResolved = false
     private var initialFormFinished = false
+    private var subscriptionAllowsAds = false
+    private var trackingChoiceResolved = false
     private var adsReady = false
     private var initializing = false
     private var banner: BannerView?
@@ -38,6 +40,20 @@ final class AdsService: NSObject, BannerViewDelegate, FullScreenContentDelegate 
     }
 
     deinit { NotificationCenter.default.removeObserver(self) }
+
+    func setSubscriptionAllowsAds(_ enabled: Bool) {
+        guard enabled != subscriptionAllowsAds else { return }
+        subscriptionAllowsAds = enabled
+        if !enabled {
+            // In-flight SDK callbacks may arrive later; do not reuse any of them.
+            generation += 1
+            interstitial = nil
+            loadingInterstitial = false
+            resetBanner()
+        }
+        updateChrome()
+        screenReady()
+    }
 
     func enter(_ current: Surface) {
         guard current != surface else { return }
@@ -99,6 +115,7 @@ final class AdsService: NSObject, BannerViewDelegate, FullScreenContentDelegate 
             completeTrackingChoiceWhenSafe()
         }
         updateChrome()
+        startSDKIfAllowed()
         refreshPlacements()
     }
 
@@ -120,7 +137,7 @@ final class AdsService: NSObject, BannerViewDelegate, FullScreenContentDelegate 
     }
 
     private func completeTrackingChoiceWhenSafe() {
-        guard !privacyBusy, !adsReady, !initializing, privacyResolved, ConsentInformation.shared.canRequestAds,
+        guard !privacyBusy, !trackingChoiceResolved, privacyResolved, ConsentInformation.shared.canRequestAds,
               let host, host.viewIfLoaded?.window != nil, host.presentedViewController == nil,
               UIApplication.shared.applicationState == .active, surface != .active else { return }
         if ATTrackingManager.trackingAuthorizationStatus == .notDetermined {
@@ -129,14 +146,17 @@ final class AdsService: NSObject, BannerViewDelegate, FullScreenContentDelegate 
                 DispatchQueue.main.async {
                     guard let self else { return }
                     self.privacyBusy = false
-                    self.startSDKIfAllowed()
+                    self.trackingChoiceResolved = true
+                    self.screenReady()
                 }
             }
-        } else { startSDKIfAllowed() }
+        } else { trackingChoiceResolved = true }
+        startSDKIfAllowed()
     }
 
     private func startSDKIfAllowed() {
-        guard privacyResolved, ConsentInformation.shared.canRequestAds, !initializing, !adsReady else { return }
+        guard subscriptionAllowsAds, trackingChoiceResolved, privacyResolved, !privacyBusy,
+              ConsentInformation.shared.canRequestAds, !initializing, !adsReady else { return }
         initializing = true
         MobileAds.shared.requestConfiguration.setPublisherFirstPartyIDEnabled(false)
         // Keep fullscreen ad playback from taking over the game's audio session.
@@ -171,7 +191,7 @@ final class AdsService: NSObject, BannerViewDelegate, FullScreenContentDelegate 
     }
 
     private var allowed: Bool {
-        adsReady && !privacyBusy && privacyResolved && ConsentInformation.shared.canRequestAds
+        subscriptionAllowsAds && adsReady && !privacyBusy && privacyResolved && ConsentInformation.shared.canRequestAds
     }
 
     private func request() -> Request {

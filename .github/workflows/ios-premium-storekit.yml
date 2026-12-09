@@ -1,0 +1,59 @@
+name: iOS Premium StoreKit local QA
+
+on:
+  push:
+    branches: [ios-admob-1.1]
+    paths:
+      - 'ios/PulseDrift/Premium.swift'
+      - 'ios/PulseDrift/AdsService.swift'
+      - 'ios/PulseDriftPremiumTests/**'
+      - 'ios/PulseDrift.xcodeproj/xcshareddata/xcschemes/PulseDriftPremiumQA.xcscheme'
+      - '.github/workflows/ios-premium-storekit.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  premium-storekit:
+    runs-on: macos-26-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - name: Select available iPhone simulator
+        run: |
+          set -eu
+          xcrun simctl list devices available -j > available-simulators.json
+          ID=$(python3 -c 'import json; d=json.load(open("available-simulators.json")); print(next((x["udid"] for a in d["devices"].values() for x in a if x.get("isAvailable") and x["name"].startswith("iPhone")), ""))')
+          test -n "$ID"
+          echo "DEVICE_ID=$ID" >> "$GITHUB_ENV"
+      - name: Run unsigned StoreKit fixture tests
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project ios/PulseDrift.xcodeproj \
+            -scheme PulseDriftPremiumQA \
+            -destination "platform=iOS Simulator,id=$DEVICE_ID" \
+            -parallel-testing-enabled NO \
+            -derivedDataPath build-premium \
+            -resultBundlePath premium-results.xcresult \
+            CODE_SIGNING_ALLOWED=NO | tee premium-storekit.log
+      - name: Extract card image attachments
+        if: always()
+        continue-on-error: true
+        run: |
+          mkdir -p premium-card-evidence
+          xcrun xcresulttool export attachments --path premium-results.xcresult --output-path premium-card-evidence
+      - name: Upload StoreKit QA evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-premium-storekit-qa
+          path: |
+            premium-storekit.log
+            premium-results.xcresult
+            premium-card-evidence
+          if-no-files-found: warn

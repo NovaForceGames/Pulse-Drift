@@ -1,0 +1,49 @@
+{
+  "identifier": "56249693",
+  "nonRenewingSubscriptions": [],
+  "products": [],
+  "settings": {
+    "_billingGracePeriodEnabled": false,
+    "_renewalBillingIssuesEnabled": false,
+    "_storefront": "USA",
+    "_timeRate": 0
+  },
+  "subscriptionGroups": [
+    {
+      "id": "11012001",
+      "localizations": [],
+      "name": "Pulse Drift Premium",
+      "subscriptions": [
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "1.99",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "11012002",
+          "localizations": [
+            {
+              "description": "No ads. Updates included while subscribed.",
+              "displayName": "Pulse Drift Premium",
+              "locale": "en_US"
+            },
+            {
+              "description": "Reklamsız. Abonelik boyunca güncellemeler dahil.",
+              "displayName": "Pulse Drift Premium",
+              "locale": "tr"
+            }
+          ],
+          "productID": "games.novaforce.pulsedrift.premium.yearly",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Pulse Drift Premium Yearly",
+          "subscriptionGroupID": "11012001",
+          "type": "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version": {
+    "major": 2,
+    "minor": 0
+  }
+}
