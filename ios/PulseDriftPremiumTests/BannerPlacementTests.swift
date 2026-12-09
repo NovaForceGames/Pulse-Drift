@@ -67,7 +67,9 @@ final class BannerPlacementTests: XCTestCase {
         // WKWebView can run the large bundled game. Verify both sides of the
         // actual bridge, rather than injecting a test .menu event.
         var diagnostic = "no response from WebKit"
-        for check in 0..<120 {
+        let deadline = Date().addingTimeInterval(75)
+        var check = 0
+        while Date() < deadline {
             do {
                 let value = try await game.evaluateJavaScript(
                     "JSON.stringify({ready:document.readyState,mode:document.getElementById('app')?.dataset.mode,button:!!document.getElementById('start'),bridge:!!window.webkit?.messageHandlers?.pulseDriftPlacements})"
@@ -83,8 +85,16 @@ final class BannerPlacementTests: XCTestCase {
             if check == 20 || check == 60 {
                 print("Banner QA startup: native=\(host.bannerTestSurface.rawValue), loading=\(game.isLoading), page=\(diagnostic)")
             }
+            check += 1
             try await Task.sleep(nanoseconds: 500_000_000)
         }
+        let screenshot = UIGraphicsImageRenderer(bounds: host.view.bounds).image { _ in
+            host.view.drawHierarchy(in: host.view.bounds, afterScreenUpdates: false)
+        }
+        let proof = XCTAttachment(image: screenshot)
+        proof.name = "00-WebKit-menu-startup-failure"
+        proof.lifetime = .keepAlways
+        add(proof)
         XCTFail("Bundled game menu did not become ready: native=\(host.bannerTestSurface.rawValue), page=\(diagnostic)")
         throw NSError(domain: "BannerPlacementTests.menu", code: 1)
     }
