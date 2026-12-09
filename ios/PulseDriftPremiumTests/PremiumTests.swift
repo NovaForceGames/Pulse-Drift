@@ -18,7 +18,8 @@ final class PremiumTests: XCTestCase {
 
     func testLocalAnnualPurchaseRestoreAndExpiry() async throws {
         guard #available(iOS 17.0, *) else { throw XCTSkip("Local test purchase API requires iOS 17 or newer; the app still supports iOS 16.") }
-        let session = try SKTestSession(configurationFileNamed: "PulseDriftPremium")
+        let configURL = try XCTUnwrap(Bundle(for: PremiumTests.self).url(forResource: "PulseDriftPremium", withExtension: "storekit"))
+        let session = try SKTestSession(contentsOf: configURL)
         session.resetToDefaultState()
         session.disableDialogs = true
         session.clearTransactions()
@@ -33,7 +34,8 @@ final class PremiumTests: XCTestCase {
         XCTAssertEqual(product.subscription?.subscriptionPeriod.value, 1)
         attachCard(store, named: "01-Premium-offer-store-price")
 
-        _ = try await session.buyProduct(identifier: PremiumStore.productID, options: [])
+        let transaction = try await session.buyProduct(identifier: PremiumStore.productID, options: [])
+        XCTAssertEqual(transaction.environment, .xcode)
         try await waitFor("StoreKit update unlocked Premium") { store.entitlement == .active }
         XCTAssertFalse(store.storesAllowAds)
 

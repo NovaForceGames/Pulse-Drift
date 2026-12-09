@@ -23,11 +23,15 @@ jobs:
       - uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: latest-stable
-      - name: Select available iPhone simulator
+      - name: Select StoreKitTest-compatible iPhone runtime
         run: |
           set -eu
           xcrun simctl list devices available -j > available-simulators.json
-          ID=$(python3 -c 'import json; d=json.load(open("available-simulators.json")); print(next((x["udid"] for a in d["devices"].values() for x in a if x.get("isAvailable") and x["name"].startswith("iPhone")), ""))')
+          # Apple's FB22237318: newer iOS 26.4/26.5 simulated StoreKit
+          # can reject CLI local config writes (SKInternalErrorDomain Code=3).
+          ID=$(python3 -c 'import json; d=json.load(open("available-simulators.json")); r=d["devices"].get("com.apple.CoreSimulator.SimRuntime.iOS-26-2",[]); print(next((x["udid"] for x in r if x.get("isAvailable") and x["name"].startswith("iPhone")), ""))')
+          if [ -z "$ID" ]; then echo "::error::StoreKit QA requires an iOS 26.2 simulator. No live App Store test will run."; exit 1; fi
+          echo "StoreKit runtime: iOS 26.2 ($ID)"
           test -n "$ID"
           echo "DEVICE_ID=$ID" >> "$GITHUB_ENV"
       - name: Run unsigned StoreKit fixture tests
