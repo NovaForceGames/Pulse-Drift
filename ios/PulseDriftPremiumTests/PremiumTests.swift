@@ -17,6 +17,7 @@ final class PremiumTests: XCTestCase {
     }
 
     func testLocalAnnualPurchaseRestoreAndExpiry() async throws {
+        guard #available(iOS 17.0, *) else { throw XCTSkip("Local test purchase API requires iOS 17 or newer; the app still supports iOS 16.") }
         let session = try SKTestSession(configurationFileNamed: "PulseDriftPremium")
         session.resetToDefaultState()
         session.disableDialogs = true
