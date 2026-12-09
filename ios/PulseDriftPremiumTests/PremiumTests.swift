@@ -32,7 +32,7 @@ final class PremiumTests: XCTestCase {
         XCTAssertEqual(product.subscription?.subscriptionPeriod.value, 1)
         attachCard(store, named: "01-Premium-offer-store-price")
 
-        let _: SKTestTransaction = try session.buyProduct(identifier: PremiumStore.productID)
+        _ = try await session.buyProduct(identifier: PremiumStore.productID, options: [])
         try await waitFor("StoreKit update unlocked Premium") { store.entitlement == .active }
         XCTAssertFalse(store.storesAllowAds)
 
