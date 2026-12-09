@@ -22,7 +22,7 @@ final class BannerPlacementTests: XCTestCase {
         let delegate = try XCTUnwrap(UIApplication.shared.delegate as? AppDelegate)
         let host = try XCTUnwrap(delegate.window?.rootViewController as? ViewController)
         let game = host.bannerTestGameView
-        try await waitUntil("bundled game menu visible") { host.bannerTestSurface == .menu }
+        try await waitForGameMenu(host, game)
 
         let banner = UILabel()
         banner.text = "QA Banner Fixture"
@@ -60,6 +60,33 @@ final class BannerPlacementTests: XCTestCase {
 
         _ = try await game.evaluateJavaScript("document.getElementById('quit').click(); true")
         try await waitUntil("return to menu") { host.bannerTestSurface == .menu }
+    }
+
+    private func waitForGameMenu(_ host: ViewController, _ game: WKWebView) async throws {
+        // Cold boots on hosted Intel simulators can take >30 seconds before
+        // WKWebView can run the large bundled game. Verify both sides of the
+        // actual bridge, rather than injecting a test .menu event.
+        var diagnostic = "no response from WebKit"
+        for check in 0..<120 {
+            do {
+                let value = try await game.evaluateJavaScript(
+                    "JSON.stringify({ready:document.readyState,mode:document.getElementById('app')?.dataset.mode,button:!!document.getElementById('start'),bridge:!!window.webkit?.messageHandlers?.pulseDriftPlacements})"
+                ) as? String ?? "non-string response"
+                diagnostic = value
+                if host.bannerTestSurface == .menu && value.contains("\"mode\":\"menu\"") && value.contains("\"button\":true") {
+                    return
+                }
+            } catch { diagnostic = error.localizedDescription }
+            if check == 40 && host.bannerTestSurface != .menu && !game.isLoading {
+                game.reload()
+            }
+            if check == 20 || check == 60 {
+                print("Banner QA startup: native=\(host.bannerTestSurface.rawValue), loading=\(game.isLoading), page=\(diagnostic)")
+            }
+            try await Task.sleep(nanoseconds: 500_000_000)
+        }
+        XCTFail("Bundled game menu did not become ready: native=\(host.bannerTestSurface.rawValue), page=\(diagnostic)")
+        throw NSError(domain: "BannerPlacementTests.menu", code: 1)
     }
 
     private func waitUntil(_ reason: String, _ condition: @escaping @MainActor () -> Bool) async throws {
