@@ -75,7 +75,12 @@ final class BannerPlacementTests: XCTestCase {
                                  _ fixture: UIView?, named name: String) async throws {
         // Snapshot the real WKWebView and native fixture at their UIKit frames.
         // This excludes unrelated system/UMP modal layers over the test window.
-        let snap = try await game.takeSnapshot(with: nil)
+        let snap: UIImage = try await withCheckedThrowingContinuation { continuation in
+            game.takeSnapshot(with: nil) { image, error in
+                if let image { continuation.resume(returning: image) }
+                else { continuation.resume(throwing: error ?? NSError(domain: "BannerPlacementTests.snapshot", code: 1)) }
+            }
+        }
         let image = UIGraphicsImageRenderer(bounds: host.view.bounds).image { context in
             (host.view.backgroundColor ?? .black).setFill()
             context.fill(host.view.bounds)
