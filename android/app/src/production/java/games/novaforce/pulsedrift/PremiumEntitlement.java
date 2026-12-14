@@ -4,7 +4,7 @@ package games.novaforce.pulsedrift;
 enum PremiumEntitlement {
     UNKNOWN, INACTIVE, ACTIVE;
 
-    static final String SKU = "games.novaforce.pulsedrift.premium.yearly";
+    static final String SKU = "games.novaforce.pulsedrift.premium";
 
     static PremiumEntitlement fromPlay(boolean success, boolean ownsActiveProduct) {
         if (!success) return UNKNOWN;
